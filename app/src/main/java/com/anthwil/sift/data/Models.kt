@@ -54,4 +54,8 @@ data class AppState(
     val textScale: Float = 1f,
     /** User said they turned on Play Store automatic updates. */
     val autoUpdatesOn: Boolean = false,
+    /** Where people-search sites should send confirmation links. */
+    val contactEmail: String = "",
+    /** broker id -> the user's own listing page, found with "This is me". */
+    val brokerListing: Map<String, String> = emptyMap(),
 )

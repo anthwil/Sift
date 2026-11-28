@@ -9,6 +9,10 @@ data class Broker(
     /** e.g. "~5 min · email confirm" */
     val effort: String,
     val steps: List<String>,
+    /** True if the opt-out form asks for the web address of your listing. */
+    val needsListing: Boolean = false,
+    /** Address that accepts removal requests by email, if the site documents one. */
+    val optOutEmail: String? = null,
     val searchUrl: (name: String, city: String, state: String) -> String,
 )
 
@@ -31,6 +35,7 @@ object Brokers {
                 "Open the opt-out form, paste the address, add your email, and tap Opt Out.",
                 "Click the confirmation link Spokeo emails you.",
             ),
+            needsListing = true,
         ) { n, _, s -> "https://www.spokeo.com/${dash(n)}/${stateName(s)}" },
         Broker(
             "whitepages", "Whitepages", "https://www.whitepages.com/suppression-requests", "~10 min · phone call",
@@ -40,6 +45,8 @@ object Brokers {
                 "Open the opt-out form, paste it, tap Next, then Remove Me and pick any reason.",
                 "Enter your phone number. Whitepages calls you with a code to confirm.",
             ),
+            needsListing = true,
+            optOutEmail = "privacyrequest@whitepages.com",
         ) { n, c, s -> "https://www.whitepages.com/name/${dash(n)}/${dash(c)}-${s.trim().uppercase()}" },
         Broker(
             "truepeoplesearch", "TruePeopleSearch", "https://www.truepeoplesearch.com/removal", "~5 min · email confirm",
@@ -65,8 +72,28 @@ object Brokers {
                 "Enter your email and tap Send Verification Email.",
                 "Click Verify Opt-Out in the email. If the page doesn't load, use \"Do Not Sell My Info\" at the bottom of beenverified.com.",
             ),
+            optOutEmail = "ccpa@beenverified.com",
         ) { _, _, _ -> "https://www.beenverified.com/app/optout/search" },
     )
+
+    fun byId(id: String) = all.firstOrNull { it.id == id }
+
+    fun emailSubject(b: Broker) = "Request to remove my personal information"
+
+    fun emailBody(b: Broker, name: String, city: String, state: String, listing: String?): String = buildString {
+        appendLine("Hello ${b.name} privacy team,")
+        appendLine()
+        appendLine("Please remove my personal information from ${b.name} and its people-search results, and do not sell or share it.")
+        appendLine()
+        appendLine("Name: $name")
+        appendLine("Location: $city, $state")
+        if (!listing.isNullOrBlank()) appendLine("My listing: $listing")
+        appendLine()
+        appendLine("Please confirm when this has been done.")
+        appendLine()
+        appendLine("Thank you,")
+        append(name)
+    }
 
     private val states = mapOf(
         "AL" to "Alabama", "AK" to "Alaska", "AZ" to "Arizona", "AR" to "Arkansas", "CA" to "California",

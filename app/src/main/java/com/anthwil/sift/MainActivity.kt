@@ -57,6 +57,7 @@ import androidx.compose.material3.SnackbarHostState
 import com.anthwil.sift.ui.LocalSnackbar
 import com.anthwil.sift.ui.LocalOpenRoute
 import com.anthwil.sift.ui.CheckNav
+import com.anthwil.sift.ui.OptOutScreen
 import com.anthwil.sift.ui.OnboardingScreen
 import com.anthwil.sift.data.isPremium
 import androidx.compose.material.icons.rounded.Home
@@ -106,7 +107,7 @@ private val titles = mapOf(
     "home" to "", "check" to "Check", "plan" to "Your plan", "protect" to "Protect",
     "device" to "Phone checkup", "services" to "Service breaches", "password" to "Password check",
     "brokers" to "People-search sites", "accounts" to "Key accounts", "premium" to "Premium",
-    "settings" to "Settings", "demo" to "What Premium includes",
+    "settings" to "Settings", "demo" to "What Premium includes", "optout" to "Remove my info",
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -190,6 +191,7 @@ private fun AppRoot() {
             composable("brokers") { BrokersScreen() }
             composable("accounts") { AccountsScreen() }
             composable("premium") { PremiumScreen(onTour = { go("demo") }) }
+            composable("optout") { OptOutScreen(onFinished = { nav.popBackStack() }) }
             composable("demo") {
                 DemoScreen(
                     onStartTrial = {

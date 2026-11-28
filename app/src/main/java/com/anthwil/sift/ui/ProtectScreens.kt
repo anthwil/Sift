@@ -106,6 +106,7 @@ fun BrokersScreen() {
     var name by remember { mutableStateOf(state.fullName) }
     var city by remember { mutableStateOf(state.city) }
     var st by remember { mutableStateOf(state.stateCode) }
+    var mail by remember { mutableStateOf(state.contactEmail.ifBlank { state.emails.firstOrNull()?.address.orEmpty() }) }
     val saved = state.fullName.isNotBlank() && state.city.isNotBlank() && state.stateCode.length == 2
     var editing by remember { mutableStateOf(!saved) }
     val doneCount = Brokers.all.count { !Score.brokerDue(state, it.id) }
@@ -132,10 +133,12 @@ fun BrokersScreen() {
                     OutlinedTextField(st, { st = it.take(2).uppercase() }, label = { Text("State") }, singleLine = true,
                         placeholder = { Text("AZ") }, shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(0.45f))
                 }
+                OutlinedTextField(mail, { mail = it }, label = { Text("Your email (for confirmation links)") }, singleLine = true,
+                    shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
                 Button(
                     enabled = name.isNotBlank() && city.isNotBlank() && st.length == 2,
                     onClick = {
-                        scope.launch { store.update { it.copy(fullName = name.trim(), city = city.trim(), stateCode = st.trim()) } }
+                        scope.launch { store.update { it.copy(fullName = name.trim(), city = city.trim(), stateCode = st.trim(), contactEmail = mail.trim()) } }
                         editing = false
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -163,6 +166,8 @@ fun BrokersScreen() {
         Brokers.all.forEach { b ->
             BrokerCard(
                 b, saved,
+                listing = state.brokerListing[b.id],
+                emailBody = { Brokers.emailBody(b, state.fullName, state.city, state.stateCode, state.brokerListing[b.id]) },
                 doneAt = state.brokerDoneAt[b.id],
                 due = Score.brokerDue(state, b.id),
                 onDone = { scope.launch { store.update { it.copy(brokerDoneAt = it.brokerDoneAt + (b.id to System.currentTimeMillis())) } } },
@@ -175,11 +180,12 @@ fun BrokersScreen() {
 
 @Composable
 private fun BrokerCard(
-    b: Broker, ready: Boolean, doneAt: Long?, due: Boolean,
+    b: Broker, ready: Boolean, listing: String?, emailBody: () -> String, doneAt: Long?, due: Boolean,
     onDone: () -> Unit, onUndo: () -> Unit, search: () -> String,
 ) {
     val ctx = LocalContext.current
     val c = MaterialTheme.colorScheme
+    val openRoute = LocalOpenRoute.current
     val removed = doneAt != null && !due
     val recheck = doneAt != null && due
     var open by remember { mutableStateOf(false) }
@@ -226,11 +232,24 @@ private fun BrokerCard(
                         Text(step, Modifier.padding(start = 10.dp).weight(1f), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(enabled = ready, onClick = { openUrl(ctx, search()) }) { Text("Find my listing") }
-                    OutlinedButton(onClick = { openUrl(ctx, b.optOutUrl) }) { Text("Opt-out form") }
-                }
-                if (!ready) Text("Add your name and city above to search.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                Button(
+                    enabled = ready,
+                    onClick = { OptOutNav.brokerId.value = b.id; openRoute("optout") },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                ) { Text("Remove me from ${b.name}", style = MaterialTheme.typography.titleSmall) }
+                Text(
+                    if (b.needsListing) "Sift opens ${b.name}, you tap \"This is me\", and we fill in the form for you."
+                    else "Sift opens the form and fills it in for you.",
+                    style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
+                )
+                if (b.optOutEmail != null) OutlinedButton(
+                    enabled = ready,
+                    onClick = { sendRemovalEmail(ctx, b.optOutEmail, Brokers.emailSubject(b), emailBody()) },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) { Text("Or send a removal email instead") }
+                if (!listing.isNullOrBlank()) Text("✓ We saved your listing link.", style = MaterialTheme.typography.bodySmall, color = c.primary)
+                TextButton(onClick = { openUrl(ctx, search()) }, enabled = ready) { Text("Search ${b.name} in my browser") }
+                if (!ready) Text("Add your name and city above first.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                 if (removed) TextButton(onClick = onUndo) { Text("Mark as not done") }
                 else Button(onClick = { onDone(); open = false }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Rounded.Check, null, Modifier.size(18.dp)); Text("  I've removed myself")
@@ -349,5 +368,17 @@ private fun AccountCard(a: AccountEntry, onToggle2fa: (Boolean) -> Unit, onToggl
         else if (!a.uniquePassword) FilledTonalButton(
             onClick = { openUrl(ctx, "https://passwords.google.com/checkup") }, modifier = Modifier.fillMaxWidth(),
         ) { Text("Check for reused passwords") }
+    }
+}
+
+/** Opens the user's own email app with the removal request ready to send. */
+private fun sendRemovalEmail(ctx: android.content.Context, to: String, subject: String, body: String) {
+    val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:"))
+        .putExtra(android.content.Intent.EXTRA_EMAIL, arrayOf(to))
+        .putExtra(android.content.Intent.EXTRA_SUBJECT, subject)
+        .putExtra(android.content.Intent.EXTRA_TEXT, body)
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    try { ctx.startActivity(intent) } catch (_: Exception) {
+        openUrl(ctx, "mailto:$to?subject=" + android.net.Uri.encode(subject) + "&body=" + android.net.Uri.encode(body))
     }
 }
