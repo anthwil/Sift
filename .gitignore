@@ -6,3 +6,6 @@ local.properties
 .DS_Store
 *.jks
 *.keystore
+
+# Shared test-only signing key so test builds install over each other (not for release)
+!app/debug.keystore
