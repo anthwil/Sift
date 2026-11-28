@@ -42,7 +42,7 @@ private fun PlanOption.label(): String {
 }
 
 @Composable
-fun PremiumScreen() {
+fun PremiumScreen(onTour: () -> Unit) {
     val app = SiftApp.instance
     val ctx = LocalContext.current
     val state by app.store.state.collectAsStateWithLifecycle()
@@ -53,6 +53,7 @@ fun PremiumScreen() {
     ScrollPage {
         Text("Sift Premium", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         premiumFeatures.forEach { Text("•  $it") }
+        if (!state.isPremium) OutlinedButton(onClick = onTour) { Text("Take the tour") }
 
         if (state.isPremium) {
             SectionCard {

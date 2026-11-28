@@ -73,7 +73,7 @@ fun SectionTitle(text: String) {
 
 /** Shown in place of a paid feature for free users. */
 @Composable
-fun PremiumLock(what: String, onUpgrade: () -> Unit) {
+fun PremiumLock(what: String, onUpgrade: () -> Unit, onTour: (() -> Unit)? = null) {
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -82,6 +82,7 @@ fun PremiumLock(what: String, onUpgrade: () -> Unit) {
             Icon(Icons.Filled.Lock, contentDescription = null)
             Text(what, style = MaterialTheme.typography.bodyLarge)
             Button(onClick = onUpgrade) { Text("Start 7-day free trial") }
+            if (onTour != null) androidx.compose.material3.TextButton(onClick = onTour) { Text("See what's included") }
         }
     }
 }

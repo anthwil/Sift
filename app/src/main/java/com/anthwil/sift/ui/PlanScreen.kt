@@ -27,14 +27,14 @@ import com.anthwil.sift.logic.FixTask
 import kotlinx.coroutines.launch
 
 @Composable
-fun PlanScreen(onPremium: () -> Unit) {
+fun PlanScreen(onPremium: () -> Unit, onTour: () -> Unit) {
     val store = SiftApp.instance.store
     val state by store.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     if (!state.isPremium) {
         Column(Modifier.padding(16.dp)) {
-            PremiumLock("Your personal fix plan turns each breach into simple steps, a few each week.", onPremium)
+            PremiumLock("Your personal fix plan turns each breach into simple steps, a few each week.", onPremium, onTour)
         }
         return
     }

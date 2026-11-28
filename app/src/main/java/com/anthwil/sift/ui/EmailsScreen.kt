@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun EmailsScreen(onPremium: () -> Unit) {
+fun EmailsScreen(onPremium: () -> Unit, onTour: () -> Unit) {
     val store = SiftApp.instance.store
     val state by store.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -115,7 +115,7 @@ fun EmailsScreen(onPremium: () -> Unit) {
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         }
-        if (!canAdd) item { PremiumLock("Monitor all your email addresses and get alerts when they show up in new breaches.", onPremium) }
+        if (!canAdd) item { PremiumLock("Monitor all your email addresses and get alerts when they show up in new breaches.", onPremium, onTour) }
 
         items(state.emails, key = { it.address }) { email ->
             SectionCard {

@@ -30,7 +30,7 @@ import com.anthwil.sift.logic.FixPlan
 import com.anthwil.sift.logic.Score
 
 @Composable
-fun HomeScreen(onEmails: () -> Unit, onPlan: () -> Unit, onPremium: () -> Unit) {
+fun HomeScreen(onEmails: () -> Unit, onPlan: () -> Unit, onPremium: () -> Unit, onTour: () -> Unit) {
     val ctx = LocalContext.current
     val state by SiftApp.instance.store.state.collectAsStateWithLifecycle()
     val device = remember { DeviceCheck.run(ctx) }
@@ -81,6 +81,7 @@ fun HomeScreen(onEmails: () -> Unit, onPlan: () -> Unit, onPremium: () -> Unit) 
             PremiumLock(
                 "Get alerts for new breaches, a step-by-step fix plan, password checks, and help removing yourself from people-search sites.",
                 onPremium,
+                onTour,
             )
         }
     }

@@ -38,6 +38,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.anthwil.sift.ui.AccountsScreen
 import com.anthwil.sift.ui.BrokersScreen
+import com.anthwil.sift.ui.DemoScreen
 import com.anthwil.sift.ui.DeviceScreen
 import com.anthwil.sift.ui.EmailsScreen
 import com.anthwil.sift.ui.HomeScreen
@@ -77,7 +78,7 @@ private val titles = mapOf(
     "home" to "Sift", "emails" to "Emails", "plan" to "Your fix plan", "tools" to "Tools",
     "device" to "Phone checkup", "services" to "Service breaches", "password" to "Password check",
     "brokers" to "Data brokers", "accounts" to "Account inventory", "premium" to "Premium",
-    "settings" to "Settings",
+    "settings" to "Settings", "demo" to "What Premium includes",
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -127,16 +128,27 @@ private fun AppRoot() {
         },
     ) { padding ->
         NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding)) {
-            composable("home") { HomeScreen(onEmails = { goTab("emails") }, onPlan = { goTab("plan") }, onPremium = { go("premium") }) }
-            composable("emails") { EmailsScreen(onPremium = { go("premium") }) }
-            composable("plan") { PlanScreen(onPremium = { go("premium") }) }
+            composable("home") { HomeScreen(onEmails = { goTab("emails") }, onPlan = { goTab("plan") }, onPremium = { go("premium") }, onTour = { go("demo") }) }
+            composable("emails") { EmailsScreen(onPremium = { go("premium") }, onTour = { go("demo") }) }
+            composable("plan") { PlanScreen(onPremium = { go("premium") }, onTour = { go("demo") }) }
             composable("tools") { ToolsScreen(onOpen = { go(it) }) }
             composable("device") { DeviceScreen() }
             composable("services") { ServicesScreen() }
             composable("password") { PasswordScreen() }
             composable("brokers") { BrokersScreen() }
             composable("accounts") { AccountsScreen() }
-            composable("premium") { PremiumScreen() }
+            composable("premium") { PremiumScreen(onTour = { go("demo") }) }
+            composable("demo") {
+                DemoScreen(
+                    onStartTrial = {
+                        nav.navigate("premium") {
+                            popUpTo("demo") { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
+                    onClose = { nav.popBackStack() },
+                )
+            }
             composable("settings") { SettingsScreen() }
         }
     }
