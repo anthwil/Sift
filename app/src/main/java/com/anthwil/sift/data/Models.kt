@@ -47,4 +47,5 @@ data class AppState(
     /** Debug builds only: lets you test premium screens without a purchase. */
     val devPremium: Boolean = false,
     val askedNotificationPermission: Boolean = false,
+    val onboarded: Boolean = false,
 )

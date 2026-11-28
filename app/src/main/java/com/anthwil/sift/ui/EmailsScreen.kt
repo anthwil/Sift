@@ -1,5 +1,15 @@
 package com.anthwil.sift.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
+import androidx.core.content.ContextCompat
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -78,7 +88,7 @@ import com.anthwil.sift.data.MonitoredEmail
 import com.anthwil.sift.data.isPremium
 import com.anthwil.sift.logic.FixPlan
 import com.anthwil.sift.logic.FixTask
-import com.anthwil.sift.net.XonApi
+import com.anthwil.sift.data.EmailChecker
 import com.anthwil.sift.net.isValidEmail
 import kotlinx.coroutines.launch
 import java.time.Year
@@ -141,6 +151,29 @@ fun EmailsScreen(onPremium: () -> Unit, onTour: () -> Unit, onPlan: () -> Unit =
     var busy by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    val snackbar = LocalSnackbar.current
+    val ctx = LocalContext.current
+    var notifGranted by remember { mutableStateOf(notificationsAllowed(ctx)) }
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notifGranted = granted
+        scope.launch { store.update { it.copy(askedNotificationPermission = true) } }
+    }
+    val showAlertPrompt = state.isPremium && state.emails.isNotEmpty() && !notifGranted && !state.askedNotificationPermission
+
+    fun remove(email: MonitoredEmail) {
+        val index = state.emails.indexOfFirst { it.address == email.address }
+        scope.launch {
+            store.update { s -> s.copy(emails = s.emails.filter { it.address != email.address }) }
+            val res = snackbar.showSnackbar("Removed ${email.address}", actionLabel = "Undo", duration = SnackbarDuration.Short)
+            if (res == SnackbarResult.ActionPerformed) {
+                store.update { s ->
+                    if (s.emails.any { it.address == email.address }) s
+                    else s.copy(emails = s.emails.toMutableList().apply { add(index.coerceIn(0, size), email) })
+                }
+            }
+        }
+    }
+
     val canAdd = state.isPremium || state.emails.size < Features.FREE_EMAIL_LIMIT
 
     fun check(address: String) {
@@ -150,13 +183,7 @@ fun EmailsScreen(onPremium: () -> Unit, onTour: () -> Unit, onPlan: () -> Unit =
         busy = email; error = null
         scope.launch {
             try {
-                val breaches = XonApi.breachesForEmail(email)
-                val now = System.currentTimeMillis()
-                store.update { s ->
-                    val updated = MonitoredEmail(email, breaches, now)
-                    val exists = s.emails.any { it.address == email }
-                    s.copy(emails = if (exists) s.emails.map { if (it.address == email) updated else it } else listOf(updated) + s.emails)
-                }
+                EmailChecker.check(store, email)
                 input = ""
             } catch (e: Exception) {
                 error = e.message ?: "Something went wrong."
@@ -215,6 +242,24 @@ fun EmailsScreen(onPremium: () -> Unit, onTour: () -> Unit, onPlan: () -> Unit =
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         }
+        if (showAlertPrompt) item {
+            Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.NotificationsActive, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                        Text("  Want a heads-up?", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    }
+                    Text("Sift can alert you if your email shows up in a new breach, so you can act fast.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }) { Text("Turn on alerts") }
+                        TextButton(onClick = { scope.launch { store.update { it.copy(askedNotificationPermission = true) } } }) { Text("Not now") }
+                    }
+                }
+            }
+        }
         if (!canAdd) item { PremiumLock("Monitor all your email addresses and get alerts when they show up in new breaches.", onPremium, onTour) }
 
         items(state.emails, key = { it.address }) { email ->
@@ -224,7 +269,7 @@ fun EmailsScreen(onPremium: () -> Unit, onTour: () -> Unit, onPlan: () -> Unit =
                 completed = state.completedTasks,
                 refreshing = busy == email.address,
                 onRefresh = { check(email.address) },
-                onRemove = { scope.launch { store.update { s -> s.copy(emails = s.emails.filter { it.address != email.address }) } } },
+                onRemove = { remove(email) },
                 onToggleTask = { toggleTask(it) },
                 onPremium = onPremium,
                 onTour = onTour,
@@ -342,7 +387,7 @@ private fun EmailResultCard(
                 Text("  Suggested next steps", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             }
             val visible = if (premium) suggestions else suggestions.take(1)
-            visible.forEachIndexed { i, t -> ActionRow(i + 1, t, onToggleTask) }
+            visible.forEachIndexed { i, t -> StepCard(i + 1, t, done = false, onToggle = onToggleTask) }
             if (!premium && suggestions.size > 1) {
                 Surface(color = colors.secondaryContainer, shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -386,32 +431,6 @@ private fun EmailResultCard(
 }
 
 @Composable
-private fun ActionRow(number: Int, task: FixTask, onToggle: (String) -> Unit) {
-    val ctx = LocalContext.current
-    val colors = MaterialTheme.colorScheme
-    Surface(color = colors.surfaceContainer, shape = RoundedCornerShape(16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Top) {
-            Box(Modifier.size(28.dp).background(colors.primary, CircleShape), contentAlignment = Alignment.Center) {
-                Text("$number", color = colors.onPrimary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            }
-            Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(task.title, fontWeight = FontWeight.SemiBold)
-                Text(task.detail, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    task.link?.let { link ->
-                        FilledTonalButton(onClick = { openUrl(ctx, link) }) { Text("Do it") }
-                    }
-                    TextButton(onClick = { onToggle(task.id) }) {
-                        Icon(Icons.Rounded.Check, null, Modifier.size(18.dp))
-                        Text(" Done")
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun BreachRow(b: Breach) {
     val colors = MaterialTheme.colorScheme
     var expanded by remember { mutableStateOf(false) }
@@ -450,3 +469,8 @@ private fun BreachRow(b: Breach) {
         }
     }
 }
+
+/** Android 12 and below grant notifications automatically. */
+fun notificationsAllowed(ctx: android.content.Context): Boolean =
+    Build.VERSION.SDK_INT < 33 ||
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED

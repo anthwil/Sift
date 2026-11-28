@@ -11,24 +11,31 @@ object Score {
         return now - at > Features.BROKER_RECHECK_DAYS * DAY_MS
     }
 
-    /** 0-100. Goes up as the user finishes tasks and fixes phone settings. */
-    fun compute(state: AppState, device: List<DeviceResult>): Int {
-        var total = 0
-        var earned = 0
+    data class Parts(
+        val phoneOk: Int, val phoneTotal: Int,
+        val stepsDone: Int, val stepsTotal: Int,
+        val accountPoints: Int, val accountTotal: Int,
+        val score: Int,
+    )
 
-        FixPlan.build(state).forEach {
-            total += it.weight
-            if (it.id in state.completedTasks) earned += it.weight
-        }
-        device.forEach {
-            total += 3
-            if (it.ok) earned += 3
-        }
-        state.accounts.forEach {
-            total += 2
-            if (it.has2fa) earned += 1
-            if (it.uniquePassword) earned += 1
-        }
-        return if (total == 0) 100 else (100 * earned / total)
+    /** 0-100 plus the pieces behind it. Goes up as the user finishes steps and fixes phone settings. */
+    fun parts(state: AppState, device: List<DeviceResult>): Parts {
+        val tasks = FixPlan.build(state)
+        val taskTotal = tasks.sumOf { it.weight }
+        val taskEarned = tasks.filter { it.id in state.completedTasks }.sumOf { it.weight }
+        val phoneOk = device.count { it.ok }
+        val accTotal = state.accounts.size * 2
+        val accPts = state.accounts.sumOf { (if (it.has2fa) 1 else 0) + (if (it.uniquePassword) 1 else 0) }
+
+        val total = taskTotal + device.size * 3 + accTotal
+        val earned = taskEarned + phoneOk * 3 + accPts
+        return Parts(
+            phoneOk, device.size,
+            tasks.count { it.id in state.completedTasks }, tasks.size,
+            accPts, accTotal,
+            if (total == 0) 100 else 100 * earned / total,
+        )
     }
+
+    fun compute(state: AppState, device: List<DeviceResult>): Int = parts(state, device).score
 }

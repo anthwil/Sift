@@ -17,6 +17,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.material3.Shapes
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -120,6 +123,52 @@ fun PremiumLock(what: String, onUpgrade: () -> Unit, onTour: (() -> Unit)? = nul
             Text(what, style = MaterialTheme.typography.bodyLarge)
             Button(onClick = onUpgrade) { Text("Start 7-day free trial") }
             if (onTour != null) androidx.compose.material3.TextButton(onClick = onTour) { Text("See what's included") }
+        }
+    }
+}
+
+/** App-wide snackbar so any screen can show "Removed · Undo". */
+val LocalSnackbar = androidx.compose.runtime.staticCompositionLocalOf { androidx.compose.material3.SnackbarHostState() }
+
+/** Numbered step with "Do it" and "Done". Used on email results and the Plan tab. */
+@Composable
+fun StepCard(number: Int?, task: com.anthwil.sift.logic.FixTask, done: Boolean, onToggle: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    androidx.compose.material3.Surface(
+        color = if (done) colors.surfaceContainer.copy(alpha = 0.6f) else colors.surfaceContainer,
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.Top) {
+            androidx.compose.foundation.layout.Box(
+                Modifier.size(28.dp).background(if (done) colors.primaryContainer else colors.primary, androidx.compose.foundation.shape.CircleShape),
+                contentAlignment = androidx.compose.ui.Alignment.Center,
+            ) {
+                when {
+                    done -> Icon(Icons.Filled.Check, null, Modifier.size(16.dp), tint = colors.primary)
+                    number != null -> Text("$number", color = colors.onPrimary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    else -> Text("•", color = colors.onPrimary, fontWeight = FontWeight.Bold)
+                }
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    task.title, fontWeight = FontWeight.SemiBold,
+                    textDecoration = if (done) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
+                    color = if (done) colors.onSurfaceVariant else colors.onSurface,
+                )
+                if (!done) Text(task.detail, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!done) task.link?.let { link ->
+                        androidx.compose.material3.FilledTonalButton(onClick = { openUrl(ctx, link) }) { Text("Do it") }
+                    }
+                    androidx.compose.material3.TextButton(onClick = { onToggle(task.id) }) {
+                        if (done) Text("Undo") else {
+                            Icon(Icons.Filled.Check, null, Modifier.size(18.dp))
+                            Text(" Done")
+                        }
+                    }
+                }
+            }
         }
     }
 }

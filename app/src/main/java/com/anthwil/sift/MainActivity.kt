@@ -49,6 +49,16 @@ import com.anthwil.sift.ui.PremiumScreen
 import com.anthwil.sift.ui.ServicesScreen
 import com.anthwil.sift.ui.SettingsScreen
 import com.anthwil.sift.ui.ToolsScreen
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import com.anthwil.sift.ui.LocalSnackbar
+import com.anthwil.sift.ui.OnboardingScreen
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -84,12 +94,25 @@ private val titles = mapOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppRoot() {
+    val store = SiftApp.instance.store
+    val appState by store.state.collectAsStateWithLifecycle()
+    val rootScope = rememberCoroutineScope()
+    var pendingRoute by rememberSaveable { mutableStateOf<String?>(null) }
+
+    if (!appState.onboarded) {
+        OnboardingScreen(onFinish = { checked ->
+            pendingRoute = if (checked) "emails" else null
+            rootScope.launch { store.update { it.copy(onboarded = true) } }
+        })
+        return
+    }
+
+    val snackbar = remember { SnackbarHostState() }
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: "home"
     val isTab = tabs.any { it.route == route }
 
-    NotificationPermissionOnce()
 
     fun go(r: String) = nav.navigate(r) { launchSingleTop = true }
     fun goTab(r: String) = nav.navigate(r) {
@@ -98,7 +121,13 @@ private fun AppRoot() {
         restoreState = true
     }
 
+    LaunchedEffect(pendingRoute) {
+        pendingRoute?.let { r -> goTab(r); pendingRoute = null }
+    }
+
+    CompositionLocalProvider(LocalSnackbar provides snackbar) {
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text(titles[route] ?: "Sift") },
@@ -152,19 +181,5 @@ private fun AppRoot() {
             composable("settings") { SettingsScreen() }
         }
     }
-}
-
-/** Asks for notification permission once (Android 13+), so breach alerts can arrive. */
-@Composable
-private fun NotificationPermissionOnce() {
-    if (Build.VERSION.SDK_INT < 33) return
-    val store = SiftApp.instance.store
-    val state by store.state.collectAsStateWithLifecycle()
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    LaunchedEffect(state.askedNotificationPermission) {
-        if (!state.askedNotificationPermission) {
-            store.update { it.copy(askedNotificationPermission = true) }
-            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
     }
 }
