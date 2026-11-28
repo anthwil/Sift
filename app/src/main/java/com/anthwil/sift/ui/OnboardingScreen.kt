@@ -76,11 +76,16 @@ fun OnboardingScreen(onFinish: (checked: Boolean) -> Unit) {
             }
             HorizontalPager(state = pager, modifier = Modifier.weight(1f), userScrollEnabled = true) { page ->
                 when (page) {
-                    0 -> IntroPage(
-                        Icons.Rounded.Shield, colors.primaryContainer, colors.primary,
-                        "Find out if your info has leaked",
-                        "Companies get hacked all the time. Sift checks if your email is in a known breach, then shows you exactly how to fix it, step by step.",
-                    )
+                    0 -> Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f)) {
+                            IntroPage(
+                                Icons.Rounded.Shield, colors.primaryContainer, colors.primary,
+                                "Find out if your info has leaked",
+                                "Companies get hacked all the time. Sift checks if your email was part of a leak, then shows you how to fix it, one simple step at a time.",
+                            )
+                        }
+                        Column(Modifier.padding(horizontal = 16.dp)) { TextSizePicker() }
+                    }
                     1 -> IntroPage(
                         Icons.Rounded.Lock, colors.secondaryContainer, colors.secondary,
                         "Your data stays on your phone",

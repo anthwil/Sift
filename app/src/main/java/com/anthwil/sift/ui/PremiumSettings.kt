@@ -25,6 +25,7 @@ import com.anthwil.sift.BuildConfig
 import com.anthwil.sift.SiftApp
 import com.anthwil.sift.billing.PlanOption
 import com.anthwil.sift.data.isPremium
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 private val premiumFeatures = listOf(
@@ -106,6 +107,7 @@ fun SettingsScreen() {
     var confirm by remember { mutableStateOf(false) }
 
     ScrollPage {
+        TextSizePicker()
         SectionCard {
             SectionTitle("Your privacy")
             Text("Everything Sift knows is stored only on this phone. There are no accounts and no Sift servers.")
@@ -131,4 +133,28 @@ fun SettingsScreen() {
         confirmButton = { TextButton(onClick = { confirm = false; scope.launch { app.store.deleteAll() } }) { Text("Delete") } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
     )
+}
+
+private val textSizes = listOf(1f to "Normal", 1.15f to "Large", 1.3f to "Extra large")
+
+/** Big, simple text size control. Also shown on the first welcome screen. */
+@Composable
+fun TextSizePicker() {
+    val app = SiftApp.instance
+    val state by app.store.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    SectionCard {
+        SectionTitle("Text size")
+        Text("Make the words in Sift easier to read.", style = MaterialTheme.typography.bodyMedium)
+        androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            textSizes.forEach { (scale, label) ->
+                androidx.compose.material3.FilterChip(
+                    selected = kotlin.math.abs(state.textScale - scale) < 0.01f,
+                    onClick = { scope.launch { app.store.update { it.copy(textScale = scale) } } },
+                    label = { Text(label) },
+                )
+            }
+        }
+        Text("Aa  This is how text will look.", style = MaterialTheme.typography.bodyLarge)
+    }
 }

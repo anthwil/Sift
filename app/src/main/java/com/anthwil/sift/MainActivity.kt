@@ -68,13 +68,21 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { SiftTheme { AppRoot() } }
+        setContent {
+            val st by SiftApp.instance.store.state.collectAsStateWithLifecycle()
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale * st.textScale)) {
+                SiftTheme { AppRoot() }
+            }
+        }
     }
 
     override fun onResume() {

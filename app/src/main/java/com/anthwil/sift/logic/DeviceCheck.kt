@@ -9,58 +9,100 @@ import java.time.temporal.ChronoUnit
 
 data class DeviceResult(
     val id: String,
+    /** Plain-language title that reads as good news or a to-do. */
     val title: String,
     val ok: Boolean,
     val detail: String,
     val settingsAction: String,
+    val howTo: List<String> = emptyList(),
+    val minutes: Int = 0,
 )
 
-/** Checks that run entirely on the phone. No network, no cost. */
+/** Checks that run entirely on the phone. No network, no cost. Written in plain language. */
 object DeviceCheck {
     fun run(ctx: Context): List<DeviceResult> {
         val cr = ctx.contentResolver
         val results = mutableListOf<DeviceResult>()
 
         val secure = ctx.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
-        results += DeviceResult("screen-lock", "Screen lock",
+        results += DeviceResult(
+            "screen-lock",
+            if (secure) "Your screen lock is on" else "Add a screen lock",
             secure,
-            if (secure) "Your phone is protected by a PIN, pattern, or password."
-            else "Anyone who picks up your phone can open it. Set a PIN or password.",
-            Settings.ACTION_SECURITY_SETTINGS)
+            if (secure) "Only you can open this phone."
+            else "Right now, anyone who picks up your phone can open it and see your messages and accounts.",
+            Settings.ACTION_SECURITY_SETTINGS,
+            listOf(
+                "Tap \"Fix it\" to open your phone's security settings.",
+                "Tap \"Screen lock\".",
+                "Choose PIN (6 numbers is a good choice) and follow the steps.",
+                "Tip: you can also add your fingerprint so unlocking stays quick.",
+            ),
+            2,
+        )
 
         val patchAge = runCatching {
             ChronoUnit.DAYS.between(LocalDate.parse(Build.VERSION.SECURITY_PATCH), LocalDate.now())
         }.getOrNull()
         val patchOk = patchAge != null && patchAge <= 90
-        results += DeviceResult("patch", "Security updates",
+        results += DeviceResult(
+            "patch",
+            if (patchOk) "Your phone is up to date" else "Install the latest update",
             patchOk,
             when {
-                patchAge == null -> "Couldn't read your security patch date."
-                patchOk -> "Security patch from ${Build.VERSION.SECURITY_PATCH}. Up to date."
-                else -> "Your last security patch is $patchAge days old. Check Settings > System > Software update."
+                patchAge == null -> "We couldn't tell when your phone last updated. It's worth checking."
+                patchOk -> "You have recent safety fixes."
+                else -> "Your phone hasn't had a safety update in about ${patchAge / 30} months. Updates fix holes scammers use."
             },
-            Settings.ACTION_SETTINGS)
+            Settings.ACTION_SETTINGS,
+            listOf(
+                "Tap \"Fix it\" to open Settings.",
+                "Scroll down and tap \"System\" (or \"Software update\").",
+                "Tap \"Software update\" or \"System update\", then \"Check for update\".",
+                "If one is ready, plug in your phone and tap Install. It may restart.",
+            ),
+            15,
+        )
 
         val osOk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        results += DeviceResult("os", "Android version",
+        results += DeviceResult(
+            "os",
+            if (osOk) "Your phone still gets safety features" else "Your phone is getting older",
             osOk,
-            if (osOk) "Android ${Build.VERSION.RELEASE} still gets security features."
-            else "Android ${Build.VERSION.RELEASE} is old and may no longer get security fixes.",
-            Settings.ACTION_SETTINGS)
+            if (osOk) "Android ${Build.VERSION.RELEASE} is recent enough."
+            else "Android ${Build.VERSION.RELEASE} may no longer get safety fixes. Consider a newer phone when you can.",
+            Settings.ACTION_SETTINGS,
+        )
 
         val devOn = Settings.Global.getInt(cr, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
-        results += DeviceResult("dev-options", "Developer options",
+        results += DeviceResult(
+            "dev-options",
+            if (devOn) "Turn off advanced settings" else "Advanced settings are off",
             !devOn,
-            if (devOn) "Developer options are on. Turn them off unless you need them."
-            else "Off. Good.",
-            Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+            if (devOn) "A hidden menu for app makers (\"Developer options\") is turned on. Most people don't need it."
+            else "Good. These are only for app makers.",
+            Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS,
+            listOf(
+                "Tap \"Fix it\" to open Developer options.",
+                "Turn off the switch at the very top of the page.",
+            ),
+            1,
+        )
 
         val adbOn = Settings.Global.getInt(cr, Settings.Global.ADB_ENABLED, 0) == 1
-        results += DeviceResult("usb-debug", "USB debugging",
+        results += DeviceResult(
+            "usb-debug",
+            if (adbOn) "Turn off computer access" else "Computer access is off",
             !adbOn,
-            if (adbOn) "USB debugging is on, which lets a connected computer control your phone. Turn it off in Developer options."
-            else "Off. Good.",
-            Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+            if (adbOn) "A setting called \"USB debugging\" lets a computer plugged into your phone control it."
+            else "Good. A plugged-in computer can't control your phone.",
+            Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS,
+            listOf(
+                "Tap \"Fix it\" to open Developer options.",
+                "Find \"USB debugging\" and turn it off.",
+            ),
+            1,
+        )
 
         return results
     }

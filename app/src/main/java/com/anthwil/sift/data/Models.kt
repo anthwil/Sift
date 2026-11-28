@@ -50,4 +50,6 @@ data class AppState(
     val devPremium: Boolean = false,
     val askedNotificationPermission: Boolean = false,
     val onboarded: Boolean = false,
+    /** 1.0 normal, 1.15 large, 1.3 extra large. Multiplies the phone's own text size. */
+    val textScale: Float = 1f,
 )

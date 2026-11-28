@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -189,8 +190,8 @@ private fun PasswordCheck() {
 
     CheckPage {
         SectionCard {
-            CheckIntro(Icons.Rounded.Key, c.tertiaryContainer, c.tertiary, "Has this password leaked?",
-                "Find out privately. Your password never leaves your phone.")
+            CheckIntro(Icons.Rounded.Key, c.tertiaryContainer, c.tertiary, "Is your password safe?",
+                "Type a password you use. We'll tell you if scammers already know it.")
             OutlinedTextField(
                 value = pw, onValueChange = { pw = it; timesSeen = null },
                 placeholder = { Text("Type a password") }, singleLine = true,
@@ -206,27 +207,37 @@ private fun PasswordCheck() {
                 modifier = Modifier.fillMaxWidth(),
             )
             Button(onClick = { run() }, enabled = !busy && pw.isNotEmpty(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                BusyButtonText(busy, "Check password")
+                BusyButtonText(busy, "Check it")
             }
-            Text("🔒 Only the first 5 characters of a scrambled version are sent to Have I Been Pwned. Nothing is saved.",
+            Text("🔒 Private: your actual password is never sent anywhere or saved.",
                 style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             error?.let { Text(it, color = c.error) }
         }
 
         timesSeen?.let { n ->
             if (n > 0) {
-                ResultBanner(false, "This password has leaked",
-                    "It showed up ${NumberFormat.getInstance().format(n)} times in known breaches. That's very common, but it means attackers try it first.")
+                ResultBanner(false, "Scammers know this password",
+                    "It has shown up in leaks ${NumberFormat.getInstance().format(n)} times. Please stop using it, especially for email and banking.")
                 Steps(listOf(
-                    FixTask("pwcheck-change", "Stop using this password", "Change it on every account where you use it. Google Password Checkup shows you where.",
-                        0, 0, "https://passwords.google.com/checkup", "Run Password Checkup"),
-                    FixTask("pwcheck-unique", "Give each account its own password",
-                        "Let Google Password Manager create and remember strong, unique passwords for you.",
-                        0, 0, "https://passwords.google.com", "Open Password Manager"),
+                    FixTask("pwcheck-change", "Change it everywhere you use it",
+                        "Google can show you every account where you saved this password.",
+                        0, 0, "https://passwords.google.com/checkup", "Check my passwords", 10,
+                        listOf(
+                            "Tap the button. Google checks the passwords your phone has saved.",
+                            "Tap any account it flags and choose \"Change password\".",
+                            "Start with your email and your bank.",
+                        )),
+                    FixTask("pwcheck-unique", "Let your phone make new passwords for you",
+                        "Your phone can create a strong password for each account and remember it, so you don't have to.",
+                        0, 0, "https://passwords.google.com", "Open my saved passwords", 3,
+                        listOf(
+                            "When a website asks you to make a password, tap \"Use suggested password\".",
+                            "Your phone saves it and fills it in next time.",
+                        )),
                 ))
             } else {
-                ResultBanner(true, "Not found in any leaks 🎉",
-                    "Nice! Keep it strong by using it on just one account.")
+                ResultBanner(true, "Good news! This password hasn't been leaked 🎉",
+                    "Keep it safe by using it for just one account.")
             }
         }
     }
@@ -258,8 +269,8 @@ private fun WebsiteCheck(onCheckEmail: () -> Unit) {
 
     CheckPage {
         SectionCard {
-            CheckIntro(Icons.Rounded.Language, c.secondaryContainer, c.secondary, "Has a website been breached?",
-                "Check any company you have an account with. No personal info is sent.")
+            CheckIntro(Icons.Rounded.Language, c.secondaryContainer, c.secondary, "Has a company you use been hacked?",
+                "Type a website, like netflix.com. Nothing about you is sent.")
             OutlinedTextField(
                 value = input, onValueChange = { input = it; error = null },
                 placeholder = { Text("netflix.com") }, singleLine = true,
@@ -270,33 +281,40 @@ private fun WebsiteCheck(onCheckEmail: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Button(onClick = { run() }, enabled = !busy && normalizeDomain(input).contains('.'),
-                modifier = Modifier.fillMaxWidth().height(52.dp)) { BusyButtonText(busy, "Check website") }
+                modifier = Modifier.fillMaxWidth().height(52.dp)) { BusyButtonText(busy, "Check it") }
             error?.let { Text(it, color = c.error) }
         }
 
         result?.let { (domain, list) ->
             if (list.isEmpty()) {
-                ResultBanner(true, "No known breaches for $domain 🎉", "Good news. Still use a unique password there.")
+                ResultBanner(true, "Good news! $domain hasn't been hacked 🎉", "As far as we know, no customer data has leaked from them.")
             } else {
-                ResultBanner(false, "$domain has had ${list.size} ${if (list.size == 1) "breach" else "breaches"}",
-                    "If you have an account there, a couple of quick steps will keep you safe.")
+                ResultBanner(false, "$domain was hacked ${if (list.size == 1) "once" else "${list.size} times"}",
+                    "If you have an account there, two quick steps will keep you safe.")
                 SectionCard {
                     list.sortedByDescending { it.date }.forEach { b ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(b.name + (if (b.date.isNotBlank()) " · ${b.date.take(4)}" else ""), style = MaterialTheme.typography.titleSmall)
-                                if (b.exposedData.isNotEmpty()) Text(b.exposedData.joinToString(),
-                                    style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                                Text(if (b.date.isNotBlank()) "In ${b.date.take(4)}" else b.name, style = MaterialTheme.typography.titleSmall)
+                                if (b.exposedData.isNotEmpty()) Text(
+                                    "Leaked: " + b.exposedData.joinToString { it.lowercase() },
+                                    style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                             }
                             if (b.records > 0) Text(compact(b.records), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
                         }
                     }
                 }
                 Steps(listOf(
-                    FixTask("site-pw", "Change your $domain password", "Pick a new password you don't use anywhere else.",
-                        0, 0, "https://$domain", "Go to $domain"),
-                    FixTask("site-email", "Check if your email was included", "See which breaches your own email is in.",
-                        0, 0, null),
+                    FixTask("site-pw", "Change your $domain password",
+                        "Your old password there may have leaked, so pick a new one.",
+                        0, 0, "https://$domain", "Open $domain", 3,
+                        listOf(
+                            "Tap the button and sign in.",
+                            "Find Settings or Account, then \"Change password\".",
+                            "Pick a new password you don't use anywhere else.",
+                        )),
+                    FixTask("site-email", "See if your email was included",
+                        "Check your own email to see exactly what leaked about you.", 0, 0, null),
                 ))
                 FilledTonalButton(onClick = onCheckEmail, modifier = Modifier.fillMaxWidth()) { Text("Check my email") }
             }
@@ -322,27 +340,46 @@ private fun PhoneCheck() {
 
     CheckPage {
         SectionCard {
-            CheckIntro(Icons.Rounded.PhoneAndroid, c.primaryContainer, c.primary, "Is this phone locked down?",
-                "A quick look at the settings that matter most. Runs entirely on your phone.")
+            CheckIntro(Icons.Rounded.PhoneAndroid, c.primaryContainer, c.primary, "Is this phone set up safely?",
+                "We look at a few important settings. Nothing leaves your phone.")
             FilledTonalButton(onClick = { results = DeviceCheck.run(ctx) }, modifier = Modifier.fillMaxWidth()) { Text("Check again") }
         }
-        if (passed == results.size) ResultBanner(true, "All ${results.size} checks passed 🎉", "Your phone settings look great.")
-        else ResultBanner(false, "$passed of ${results.size} checks passed",
-            "Just ${results.size - passed} ${if (results.size - passed == 1) "setting" else "settings"} to fix. Each takes about a minute.")
+        if (passed == results.size) ResultBanner(true, "Your phone looks great 🎉", "Everything we checked is set up safely.")
+        else ResultBanner(false, "${results.size - passed} ${if (results.size - passed == 1) "thing" else "things"} to fix",
+            "Everything else looks good. Each fix only takes a few minutes.")
 
-        results.sortedBy { it.ok }.forEach { r ->
-            Surface(color = c.surfaceContainerHighest, shape = RoundedCornerShape(20.dp)) {
-                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.Top) {
-                    IconBadge(
-                        if (r.ok) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
-                        if (r.ok) c.primaryContainer else c.tertiaryContainer,
-                        if (r.ok) c.primary else c.tertiary, 36,
-                    )
-                    Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(r.title, style = MaterialTheme.typography.titleSmall)
-                        Text(r.detail, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-                        if (!r.ok) FilledTonalButton(onClick = { openSettings(ctx, r.settingsAction) }) { Text("Fix it") }
+        results.sortedBy { it.ok }.forEach { r -> PhoneItem(r) }
+    }
+}
+
+@Composable
+private fun PhoneItem(r: com.anthwil.sift.logic.DeviceResult) {
+    val ctx = LocalContext.current
+    val c = MaterialTheme.colorScheme
+    var showHow by remember { mutableStateOf(false) }
+    Surface(color = if (r.ok) c.surfaceContainerHighest else c.surfaceContainer, shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(
+                    if (r.ok) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
+                    if (r.ok) c.primaryContainer else c.tertiaryContainer,
+                    if (r.ok) c.primary else c.tertiary, 40,
+                )
+                Text(r.title, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium)
+            }
+            Text(r.detail, style = MaterialTheme.typography.bodyLarge, color = if (r.ok) c.onSurfaceVariant else c.onSurface)
+            if (!r.ok) {
+                if (r.minutes > 0) Text("⏱  About ${r.minutes} ${if (r.minutes == 1) "minute" else "minutes"}", style = MaterialTheme.typography.labelLarge)
+                if (r.howTo.isNotEmpty()) {
+                    TextButton(onClick = { showHow = !showHow }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                        Text(if (showHow) "Hide steps" else "Show me how", style = MaterialTheme.typography.titleSmall)
                     }
+                    if (showHow) r.howTo.forEachIndexed { i, line ->
+                        Row { Text("${i + 1}.", Modifier.size(24.dp), style = MaterialTheme.typography.titleSmall); Text(line, style = MaterialTheme.typography.bodyLarge) }
+                    }
+                }
+                Button(onClick = { openSettings(ctx, r.settingsAction) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                    Text("Fix it", style = MaterialTheme.typography.titleSmall)
                 }
             }
         }
