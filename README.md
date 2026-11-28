@@ -50,3 +50,5 @@ In debug builds, Premium → **Developer unlock** turns on paid features without
 7. Pick the final app name and icon.
 
 Breach data from [XposedOrNot](https://xposedornot.com). Password checks use [Have I Been Pwned's Pwned Passwords](https://haveibeenpwned.com/Passwords).
+
+Font: Nunito by Vernon Adams et al., SIL Open Font License 1.1 (https://openfontlicense.org).

@@ -53,6 +53,13 @@ import com.anthwil.sift.logic.Score
 import com.anthwil.sift.net.PwnedPasswords
 import com.anthwil.sift.net.XonApi
 import com.anthwil.sift.net.normalizeDomain
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.ManageAccounts
+import androidx.compose.material.icons.rounded.PersonSearch
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Storefront
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.UUID
@@ -70,11 +77,32 @@ private val tools = listOf(
 @Composable
 fun ToolsScreen(onOpen: (String) -> Unit) {
     val state by SiftApp.instance.store.state.collectAsStateWithLifecycle()
+    val c = MaterialTheme.colorScheme
+    val style = mapOf(
+        "device" to Triple(Icons.Rounded.PhoneAndroid, c.primaryContainer, c.primary),
+        "services" to Triple(Icons.Rounded.Storefront, c.secondaryContainer, c.secondary),
+        "password" to Triple(Icons.Rounded.Key, c.tertiaryContainer, c.tertiary),
+        "brokers" to Triple(Icons.Rounded.PersonSearch, c.secondaryContainer, c.secondary),
+        "accounts" to Triple(Icons.Rounded.ManageAccounts, c.primaryContainer, c.primary),
+    )
     LazyColumn(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Text("Handy tools to protect yourself, one tap away.",
+                style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, modifier = Modifier.padding(4.dp))
+        }
         items(tools, key = { it.route }) { t ->
-            SectionCard(Modifier.clickable { onOpen(if (t.premium && !state.isPremium) "premium" else t.route) }) {
-                Text(t.title + if (t.premium && !state.isPremium) "  🔒" else "", fontWeight = FontWeight.SemiBold)
-                Text(t.blurb, style = MaterialTheme.typography.bodyMedium)
+            val locked = t.premium && !state.isPremium
+            val (icon, bg, fg) = style.getValue(t.route)
+            SectionCard(Modifier.clickable { onOpen(if (locked) "premium" else t.route) }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(icon, bg, fg, 48)
+                    Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                        Text(t.title, style = MaterialTheme.typography.titleMedium)
+                        Text(t.blurb, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                    }
+                    if (locked) Icon(Icons.Rounded.Lock, "Premium", tint = c.onSurfaceVariant)
+                    else Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.onSurfaceVariant)
+                }
             }
         }
     }

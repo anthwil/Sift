@@ -61,6 +61,14 @@ import com.anthwil.sift.ui.LocalSnackbar
 import com.anthwil.sift.ui.LocalOpenRoute
 import com.anthwil.sift.ui.OnboardingScreen
 import com.anthwil.sift.data.isPremium
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material.icons.rounded.Handyman
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -80,14 +88,14 @@ class MainActivity : ComponentActivity() {
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
 private val tabs = listOf(
-    Tab("home", "Home", Icons.Filled.Home),
-    Tab("emails", "Emails", Icons.Filled.Email),
-    Tab("plan", "Plan", Icons.Filled.CheckCircle),
-    Tab("tools", "Tools", Icons.Filled.Build),
+    Tab("home", "Home", Icons.Rounded.Home),
+    Tab("emails", "Emails", Icons.Rounded.Email),
+    Tab("plan", "Plan", Icons.Rounded.TaskAlt),
+    Tab("tools", "Tools", Icons.Rounded.Handyman),
 )
 
 private val titles = mapOf(
-    "home" to "Sift", "emails" to "Emails", "plan" to "Your fix plan", "tools" to "Tools",
+    "home" to "", "emails" to "Emails", "plan" to "Your fix plan", "tools" to "Tools",
     "device" to "Phone checkup", "services" to "Service breaches", "password" to "Password check",
     "brokers" to "Data brokers", "accounts" to "Account inventory", "premium" to "Premium",
     "settings" to "Settings", "demo" to "What Premium includes",
@@ -132,7 +140,8 @@ private fun AppRoot() {
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text(titles[route] ?: "Sift") },
+                title = { Text(titles[route] ?: "Sift", style = MaterialTheme.typography.titleLarge) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = {
                     if (!isTab) IconButton(onClick = { nav.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
@@ -146,13 +155,14 @@ private fun AppRoot() {
             )
         },
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, tonalElevation = 0.dp) {
                 tabs.forEach { t ->
                     NavigationBarItem(
                         selected = route == t.route,
                         onClick = { goTab(t.route) },
                         icon = { Icon(t.icon, null) },
-                        label = { Text(t.label) },
+                        label = { Text(t.label, style = MaterialTheme.typography.labelMedium) },
+                        colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer),
                     )
                 }
             }

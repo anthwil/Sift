@@ -40,8 +40,8 @@ private val LightColors = lightColorScheme(
     tertiary = Color(0xFFD9654B), onTertiary = Color.White,
     tertiaryContainer = Color(0xFFFFE3DA), onTertiaryContainer = Color(0xFF5A1A0B),
     error = Color(0xFFC8473F), errorContainer = Color(0xFFFFE2DF), onErrorContainer = Color(0xFF5C0F0B),
-    background = Color(0xFFF5F8F7), onBackground = Color(0xFF17201E),
-    surface = Color(0xFFF5F8F7), onSurface = Color(0xFF17201E),
+    background = Color(0xFFF4F7F5), onBackground = Color(0xFF17201E),
+    surface = Color(0xFFF4F7F5), onSurface = Color(0xFF17201E),
     surfaceVariant = Color(0xFFE3ECE9), onSurfaceVariant = Color(0xFF47534F),
     surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFBFDFC),
     surfaceContainer = Color(0xFFEEF4F2), surfaceContainerHigh = Color(0xFFE8F0ED),
@@ -72,13 +72,49 @@ private val SiftShapes = Shapes(
     large = RoundedCornerShape(28.dp),
 )
 
+/** Nunito: a rounded, friendly typeface (SIL Open Font License), bundled as a variable font. */
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun nunito(weight: Int) = androidx.compose.ui.text.font.Font(
+    com.anthwil.sift.R.font.nunito,
+    weight = FontWeight(weight),
+    variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+        androidx.compose.ui.text.font.FontVariation.weight(weight)
+    ),
+)
+
+private val Nunito = androidx.compose.ui.text.font.FontFamily(
+    nunito(400), nunito(500), nunito(600), nunito(700), nunito(800),
+)
+
+private val SiftType: androidx.compose.material3.Typography = androidx.compose.material3.Typography().let { t ->
+    fun androidx.compose.ui.text.TextStyle.n(w: Int? = null) =
+        copy(fontFamily = Nunito, fontWeight = w?.let { FontWeight(it) } ?: fontWeight)
+    t.copy(
+        displayLarge = t.displayLarge.n(800), displayMedium = t.displayMedium.n(800), displaySmall = t.displaySmall.n(800),
+        headlineLarge = t.headlineLarge.n(800), headlineMedium = t.headlineMedium.n(800), headlineSmall = t.headlineSmall.n(800),
+        titleLarge = t.titleLarge.n(800), titleMedium = t.titleMedium.n(700), titleSmall = t.titleSmall.n(700),
+        bodyLarge = t.bodyLarge.n(500), bodyMedium = t.bodyMedium.n(500), bodySmall = t.bodySmall.n(500),
+        labelLarge = t.labelLarge.n(700), labelMedium = t.labelMedium.n(700), labelSmall = t.labelSmall.n(700),
+    )
+}
+
 @Composable
 fun SiftTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
         shapes = SiftShapes,
+        typography = SiftType,
         content = content,
     )
+}
+
+/** Soft circular icon badge used across the app. */
+@Composable
+fun IconBadge(icon: androidx.compose.ui.graphics.vector.ImageVector, bg: Color, fg: Color, size: Int = 44) {
+    androidx.compose.foundation.layout.Box(
+        Modifier.size(size.dp).background(bg, androidx.compose.foundation.shape.CircleShape),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) { Icon(icon, null, tint = fg, modifier = Modifier.size((size * 0.52).dp)) }
 }
 
 fun openUrl(ctx: Context, url: String) {
