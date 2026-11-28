@@ -168,7 +168,7 @@ val LocalSnackbar = androidx.compose.runtime.staticCompositionLocalOf { androidx
 
 /** Numbered step with "Do it" and "Done". Used on email results and the Plan tab. */
 @Composable
-fun StepCard(number: Int?, task: com.anthwil.sift.logic.FixTask, done: Boolean, onToggle: (String) -> Unit) {
+fun StepCard(number: Int?, task: com.anthwil.sift.logic.FixTask, done: Boolean, onToggle: (String) -> Unit, showDone: Boolean = true) {
     val ctx = LocalContext.current
     val colors = MaterialTheme.colorScheme
     androidx.compose.material3.Surface(
@@ -200,7 +200,7 @@ fun StepCard(number: Int?, task: com.anthwil.sift.logic.FixTask, done: Boolean, 
                             Text(task.linkLabel)
                         }
                     }
-                    androidx.compose.material3.TextButton(onClick = { onToggle(task.id) }) {
+                    if (showDone || done) androidx.compose.material3.TextButton(onClick = { onToggle(task.id) }) {
                         if (done) Text("Undo") else {
                             Icon(Icons.Filled.Check, null, Modifier.size(18.dp))
                             Text(" Done")

@@ -39,16 +39,13 @@ import androidx.navigation.compose.rememberNavController
 import com.anthwil.sift.ui.AccountsScreen
 import com.anthwil.sift.ui.BrokersScreen
 import com.anthwil.sift.ui.DemoScreen
-import com.anthwil.sift.ui.DeviceScreen
-import com.anthwil.sift.ui.EmailsScreen
 import com.anthwil.sift.ui.HomeScreen
 import com.anthwil.sift.ui.SiftTheme
-import com.anthwil.sift.ui.PasswordScreen
 import com.anthwil.sift.ui.PlanScreen
 import com.anthwil.sift.ui.PremiumScreen
-import com.anthwil.sift.ui.ServicesScreen
 import com.anthwil.sift.ui.SettingsScreen
-import com.anthwil.sift.ui.ToolsScreen
+import com.anthwil.sift.ui.ProtectScreen
+import com.anthwil.sift.ui.CheckScreen
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +66,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shield
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -89,13 +88,13 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 
 private val tabs = listOf(
     Tab("home", "Home", Icons.Rounded.Home),
-    Tab("emails", "Emails", Icons.Rounded.Email),
+    Tab("check", "Check", Icons.Rounded.Search),
     Tab("plan", "Plan", Icons.Rounded.TaskAlt),
-    Tab("tools", "Tools", Icons.Rounded.Handyman),
+    Tab("protect", "Protect", Icons.Rounded.Shield),
 )
 
 private val titles = mapOf(
-    "home" to "", "emails" to "Emails", "plan" to "Your fix plan", "tools" to "Tools",
+    "home" to "", "check" to "Check", "plan" to "Your plan", "protect" to "Protect",
     "device" to "Phone checkup", "services" to "Service breaches", "password" to "Password check",
     "brokers" to "Data brokers", "accounts" to "Account inventory", "premium" to "Premium",
     "settings" to "Settings", "demo" to "What Premium includes",
@@ -111,7 +110,7 @@ private fun AppRoot() {
 
     if (!appState.onboarded) {
         OnboardingScreen(onFinish = { checked ->
-            pendingRoute = if (checked) "emails" else null
+            pendingRoute = if (checked) "check" else null
             rootScope.launch { store.update { it.copy(onboarded = true) } }
         })
         return
@@ -169,13 +168,10 @@ private fun AppRoot() {
         },
     ) { padding ->
         NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding)) {
-            composable("home") { HomeScreen(onEmails = { goTab("emails") }, onPlan = { goTab("plan") }, onPremium = { go("premium") }, onTour = { go("demo") }) }
-            composable("emails") { EmailsScreen(onPremium = { go("premium") }, onTour = { go("demo") }, onPlan = { goTab("plan") }) }
+            composable("home") { HomeScreen(onEmails = { goTab("check") }, onPlan = { goTab("plan") }, onPremium = { go("premium") }, onTour = { go("demo") }) }
+            composable("check") { CheckScreen(onPremium = { go("premium") }, onTour = { go("demo") }, onPlan = { goTab("plan") }) }
             composable("plan") { PlanScreen(onPremium = { go("premium") }, onTour = { go("demo") }) }
-            composable("tools") { ToolsScreen(onOpen = { go(it) }) }
-            composable("device") { DeviceScreen() }
-            composable("services") { ServicesScreen() }
-            composable("password") { PasswordScreen() }
+            composable("protect") { ProtectScreen(onOpen = { go(it) }) }
             composable("brokers") { BrokersScreen() }
             composable("accounts") { AccountsScreen() }
             composable("premium") { PremiumScreen(onTour = { go("demo") }) }
