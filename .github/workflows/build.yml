@@ -5,6 +5,9 @@ on:
     branches: ["**"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,7 +22,16 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk sift-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: sift-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: sift-debug.apk
+      - name: Publish to Releases (latest test build)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: test-build
+          name: Sift test build
+          body: "Latest test build from ${{ github.ref_name }} (${{ github.sha }}). Tap sift-debug.apk below to download and install."
+          prerelease: true
+          files: sift-debug.apk
