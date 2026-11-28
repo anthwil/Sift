@@ -387,7 +387,7 @@ private fun EmailResultCard(
                                 "with easy instructions for each one. It'll also let you know if your email shows up in a new leak.",
                             style = MaterialTheme.typography.bodyLarge, color = colors.onPrimaryContainer,
                         )
-                        Button(onClick = onPremium, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Try free for 7 days") }
+                        Button(onClick = onPremium, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Try free for ${com.anthwil.sift.Features.TRIAL_DAYS} days") }
                         TextButton(onClick = onTour, modifier = Modifier.fillMaxWidth()) { Text("See what's included") }
                     }
                 }
@@ -416,7 +416,7 @@ private fun EmailResultCard(
                             Text("${plural(rest.size, "more step")} ready for you", style = MaterialTheme.typography.titleSmall)
                             Text("Premium walks you through every step and lets you know if your email shows up in a new leak.",
                                 style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                            Button(onClick = onPremium, modifier = Modifier.fillMaxWidth()) { Text("Try free for 7 days") }
+                            Button(onClick = onPremium, modifier = Modifier.fillMaxWidth()) { Text("Try free for ${com.anthwil.sift.Features.TRIAL_DAYS} days") }
                             TextButton(onClick = onTour, modifier = Modifier.fillMaxWidth()) { Text("See what's included") }
                         }
                     }

@@ -163,7 +163,7 @@ fun PremiumLock(what: String, onUpgrade: () -> Unit, onTour: (() -> Unit)? = nul
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Filled.Lock, contentDescription = null)
             Text(what, style = MaterialTheme.typography.bodyLarge)
-            Button(onClick = onUpgrade) { Text("Start 7-day free trial") }
+            Button(onClick = onUpgrade) { Text("Start ${com.anthwil.sift.Features.TRIAL_DAYS}-day free trial") }
             if (onTour != null) androidx.compose.material3.TextButton(onClick = onTour) { Text("See what's included") }
         }
     }

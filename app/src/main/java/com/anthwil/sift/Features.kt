@@ -2,6 +2,9 @@ package com.anthwil.sift
 
 /** One place to decide what's free and what's paid. */
 object Features {
+    /** Must match the free-trial offer set up in Play Console (Google's minimum is 3 days). */
+    const val TRIAL_DAYS = 3
+
     /** Free users can check this many emails. They see the result, but fix steps need Premium. */
     const val FREE_EMAIL_LIMIT = 1
 

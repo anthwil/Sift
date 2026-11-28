@@ -219,7 +219,7 @@ fun DemoScreen(onStartTrial: () -> Unit, onClose: () -> Unit) {
                     s.preview()
                 } else {
                     Spacer(Modifier.size(24.dp))
-                    Text("Try Sift Premium free for 7 days", style = MaterialTheme.typography.headlineSmall,
+                    Text("Try Sift Premium free for ${com.anthwil.sift.Features.TRIAL_DAYS} days", style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     Text("Then \$2.99 a month or \$23.99 a year. Cancel any time in Google Play.",
                         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -233,7 +233,7 @@ fun DemoScreen(onStartTrial: () -> Unit, onClose: () -> Unit) {
                             "Help removing your info from people-search sites",
                         ).forEach { Text("✓  $it") }
                     }
-                    Button(onClick = onStartTrial, modifier = Modifier.fillMaxWidth()) { Text("Start 7-day free trial") }
+                    Button(onClick = onStartTrial, modifier = Modifier.fillMaxWidth()) { Text("Start ${com.anthwil.sift.Features.TRIAL_DAYS}-day free trial") }
                     Text("Your data stays on your phone. No accounts, no Sift servers.",
                         style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }

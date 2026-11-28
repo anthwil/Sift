@@ -35,7 +35,7 @@ data class PlanOption(
 /**
  * Google Play subscriptions. In Play Console create ONE subscription with id
  * "premium" and two base plans, "monthly" ($2.99) and "yearly" ($23.99), each with a
- * 7-day free-trial offer. Play enforces one trial per Google account.
+ * 3-day free-trial offer (Features.TRIAL_DAYS). Play enforces one trial per Google account.
  *
  * Note: this checks purchases on the device. That's fine for launch; add server-side
  * verification later if piracy becomes a problem.

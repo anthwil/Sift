@@ -4,7 +4,7 @@ An Android app that checks whether your email has been in data breaches, then gi
 
 ## What's in v0.1
 
-| Area | Free | Premium ($2.99/mo or $23.99/yr, 7-day trial) |
+| Area | Free | Premium ($2.99/mo or $23.99/yr, 3-day trial) |
 |---|---|---|
 | Email breach check | 1 email, count only | Unlimited emails, full details, daily monitoring and alerts |
 | Fix-it plan | — | Personal tasks generated from what was exposed |
@@ -42,7 +42,7 @@ In debug builds, Premium → **Developer unlock** turns on paid features without
 ## Before launch checklist
 
 1. **XposedOrNot plan:** the free API is for personal/low-volume use. Subscribe to xonAPI+ (from $5/mo) and update `XonApi` in `net/Apis.kt` with the Plus endpoint and API key.
-2. **Play Console subscription:** product id `premium`, base plans `monthly` ($2.99) and `yearly` ($23.99), each with a 7-day free-trial offer.
+2. **Play Console subscription:** product id `premium`, base plans `monthly` ($2.99) and `yearly` ($23.99), each with a 3-day free-trial offer.
 3. **Privacy policy:** host one and link it in Settings and the Play listing. Data safety form: emails are shared with XposedOrNot for breach lookups. Nothing is collected by the developer.
 4. **Verify broker URLs and steps** in `logic/Brokers.kt`; these sites change often.
 5. **Closed testing:** new personal Play developer accounts must run a closed test (about 12 testers for 14 days) before going to production.
