@@ -7,7 +7,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
@@ -50,10 +53,13 @@ fun EmailsScreen(onPremium: () -> Unit) {
     var busy by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    val focus = LocalFocusManager.current
     val canAdd = state.isPremium || state.emails.size < Features.FREE_EMAIL_LIMIT
 
     fun check(address: String) {
         val email = address.trim().lowercase()
+        if (busy != null || !isValidEmail(email)) return
+        focus.clearFocus()
         busy = email; error = null
         scope.launch {
             try {
@@ -86,13 +92,19 @@ fun EmailsScreen(onPremium: () -> Unit) {
                         onValueChange = { input = it; error = null },
                         label = { Text("Email address") },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onAny = { check(input) }),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Button(
                         onClick = { check(input) },
                         enabled = busy == null && isValidEmail(input),
-                    ) { Text("Check") }
+                    ) {
+                        if (busy != null) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text("  Checking…")
+                        } else Text("Check")
+                    }
                     Text(
                         "Your email is sent straight from your phone to XposedOrNot.com to search known breaches. Sift never sees or stores it on a server.",
                         style = MaterialTheme.typography.bodySmall,

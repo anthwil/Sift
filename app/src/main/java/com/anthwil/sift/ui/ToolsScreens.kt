@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -115,26 +118,32 @@ fun ServicesScreen() {
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<Pair<String, List<Breach>>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    val focus = LocalFocusManager.current
+
+    fun run() {
+        val domain = normalizeDomain(input)
+        if (busy || !domain.contains('.')) return
+        focus.clearFocus()
+        busy = true; error = null
+        scope.launch {
+            try { result = domain to XonApi.breachesForDomain(domain) }
+            catch (e: Exception) { error = e.message }
+            finally { busy = false }
+        }
+    }
 
     ScrollPage {
         Text("Enter a company's website to see if it has had a known breach. No personal info is sent.")
         OutlinedTextField(
             value = input, onValueChange = { input = it; error = null },
             label = { Text("Website, e.g. netflix.com") }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onAny = { run() }),
             modifier = Modifier.fillMaxWidth(),
         )
         Button(
             enabled = !busy && normalizeDomain(input).contains('.'),
-            onClick = {
-                val domain = normalizeDomain(input)
-                busy = true; error = null
-                scope.launch {
-                    try { result = domain to XonApi.breachesForDomain(domain) }
-                    catch (e: Exception) { error = e.message }
-                    finally { busy = false }
-                }
-            },
+            onClick = { run() },
         ) { Text(if (busy) "Checking…" else "Check") }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         result?.let { (domain, list) ->
@@ -164,6 +173,25 @@ fun PasswordScreen() {
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     var bad by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+
+    fun run() {
+        if (busy || pw.isEmpty()) return
+        focus.clearFocus()
+        val toCheck = pw
+        busy = true
+        scope.launch {
+            try {
+                val n = PwnedPasswords.timesSeen(toCheck)
+                bad = n > 0
+                result = if (n > 0) "Leaked ${NumberFormat.getInstance().format(n)} times. Stop using this password everywhere."
+                else "Not found in known leaks. Still use it on one site only."
+                pw = ""
+            } catch (e: Exception) {
+                bad = true; result = e.message
+            } finally { busy = false }
+        }
+    }
 
     ScrollPage {
         Text("Your password never leaves your phone. Only the first 5 characters of a scrambled version (a SHA-1 hash) are sent to Have I Been Pwned, and the match happens here. Nothing is saved.",
@@ -172,24 +200,11 @@ fun PasswordScreen() {
             value = pw, onValueChange = { pw = it; result = null },
             label = { Text("Password") }, singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onAny = { run() }),
             modifier = Modifier.fillMaxWidth(),
         )
-        Button(enabled = !busy && pw.isNotEmpty(), onClick = {
-            val toCheck = pw
-            busy = true
-            scope.launch {
-                try {
-                    val n = PwnedPasswords.timesSeen(toCheck)
-                    bad = n > 0
-                    result = if (n > 0) "Leaked ${NumberFormat.getInstance().format(n)} times. Stop using this password everywhere."
-                    else "Not found in known leaks. Still use it on one site only."
-                    pw = ""
-                } catch (e: Exception) {
-                    bad = true; result = e.message
-                } finally { busy = false }
-            }
-        }) { Text(if (busy) "Checking…" else "Check password") }
+        Button(enabled = !busy && pw.isNotEmpty(), onClick = { run() }) { Text(if (busy) "Checking…" else "Check password") }
         result?.let {
             Text(it, style = MaterialTheme.typography.titleMedium,
                 color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
