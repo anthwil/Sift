@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import com.anthwil.sift.ui.LocalSnackbar
+import com.anthwil.sift.ui.LocalOpenRoute
 import com.anthwil.sift.ui.OnboardingScreen
 import kotlinx.coroutines.launch
 
@@ -125,7 +126,7 @@ private fun AppRoot() {
         pendingRoute?.let { r -> goTab(r); pendingRoute = null }
     }
 
-    CompositionLocalProvider(LocalSnackbar provides snackbar) {
+    CompositionLocalProvider(LocalSnackbar provides snackbar, LocalOpenRoute provides { r -> go(r) }) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {

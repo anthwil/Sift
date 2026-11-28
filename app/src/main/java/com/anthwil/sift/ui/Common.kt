@@ -159,7 +159,10 @@ fun StepCard(number: Int?, task: com.anthwil.sift.logic.FixTask, done: Boolean, 
                 if (!done) Text(task.detail, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!done) task.link?.let { link ->
-                        androidx.compose.material3.FilledTonalButton(onClick = { openUrl(ctx, link) }) { Text("Do it") }
+                        val openRoute = LocalOpenRoute.current
+                        androidx.compose.material3.FilledTonalButton(onClick = { startAction(ctx, link, openRoute) }) {
+                            Text(task.linkLabel)
+                        }
                     }
                     androidx.compose.material3.TextButton(onClick = { onToggle(task.id) }) {
                         if (done) Text("Undo") else {
@@ -170,5 +173,22 @@ fun StepCard(number: Int?, task: com.anthwil.sift.logic.FixTask, done: Boolean, 
                 }
             }
         }
+    }
+}
+
+/** Lets shared components open a Sift screen, e.g. "app://brokers". Set in MainActivity. */
+val LocalOpenRoute = androidx.compose.runtime.staticCompositionLocalOf<(String) -> Unit> { {} }
+
+/** Runs a step's action: a web page, a Sift screen, or carrier-specific help. */
+fun startAction(ctx: Context, link: String, openRoute: (String) -> Unit) {
+    when {
+        link == "app://carrier" -> {
+            val tm = ctx.getSystemService(android.telephony.TelephonyManager::class.java)
+            val carrier = tm?.networkOperatorName?.takeIf { it.isNotBlank() } ?: "my carrier"
+            val q = android.net.Uri.encode("$carrier number lock port out PIN how to set up")
+            openUrl(ctx, "https://www.google.com/search?q=$q")
+        }
+        link.startsWith("app://") -> openRoute(link.removePrefix("app://"))
+        else -> openUrl(ctx, link)
     }
 }
