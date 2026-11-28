@@ -225,11 +225,12 @@ fun DemoScreen(onStartTrial: () -> Unit, onClose: () -> Unit) {
                         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     SectionCard {
                         listOf(
-                            "Daily breach monitoring for all your emails",
-                            "Full breach details and a personal fix plan",
+                            "A step-by-step plan to fix every leak",
+                            "Alerts if your email shows up in a new leak",
                             "Private password checks",
-                            "Guided removal from people-search sites",
-                            "Monthly security report",
+                            "Website hack checks",
+                            "Phone and app update checks",
+                            "Help removing your info from people-search sites",
                         ).forEach { Text("✓  $it") }
                     }
                     Button(onClick = onStartTrial, modifier = Modifier.fillMaxWidth()) { Text("Start 7-day free trial") }

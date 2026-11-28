@@ -2,12 +2,12 @@ package com.anthwil.sift
 
 /** One place to decide what's free and what's paid. */
 object Features {
-    /** Free users can check this many emails, and only see the breach count. */
+    /** Free users can check this many emails. They see the result, but fix steps need Premium. */
     const val FREE_EMAIL_LIMIT = 1
 
-    // Free "hooks" that show value before the paywall. Flip to true to make them paid.
-    const val DEVICE_CHECK_PREMIUM = false
-    const val SERVICE_CHECK_PREMIUM = false
+    // Only the email breach check is free. Flip any of these to false to make it free.
+    const val DEVICE_CHECK_PREMIUM = true
+    const val SERVICE_CHECK_PREMIUM = true
 
     // Paid features
     const val PASSWORD_CHECK_PREMIUM = true

@@ -163,7 +163,7 @@ fun HomeScreen(onEmails: () -> Unit, onPlan: () -> Unit, onPremium: () -> Unit, 
 
         if (!state.isPremium) {
             PremiumLock(
-                "Get alerts for new breaches, a step-by-step fix plan, password checks, and help removing yourself from people-search sites.",
+                "Get a simple plan to fix every leak, alerts for new leaks, password and phone checks, and help removing your info from people-search sites.",
                 onPremium,
                 onTour,
             )

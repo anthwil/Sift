@@ -29,12 +29,13 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 private val premiumFeatures = listOf(
-    "Daily monitoring of all your emails, with alerts for new breaches",
-    "Exactly which breaches you're in and what was exposed",
-    "A step-by-step fix plan, a few tasks each week",
-    "Private password leak checks",
-    "Guided removal from people-search sites, with 90-day re-check reminders",
-    "Account inventory and a monthly security report",
+    "A simple step-by-step plan to fix every leak, with easy instructions",
+    "Alerts if any of your emails shows up in a new leak",
+    "Check if your passwords have been leaked, privately",
+    "Find out if companies you use have been hacked",
+    "Phone safety check, plus update checks for Facebook, Instagram, TikTok and Gmail",
+    "Help removing your address from people-search websites",
+    "Lock down your key accounts like Google, Amazon and your bank",
 )
 
 private fun PlanOption.label(): String {

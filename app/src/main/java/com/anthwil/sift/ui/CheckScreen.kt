@@ -92,10 +92,11 @@ fun CheckScreen(onPremium: () -> Unit, onTour: () -> Unit, onPlan: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             checkKinds.forEachIndexed { i, label ->
+                val locked = !state.isPremium && i > 0
                 FilterChip(
                     selected = selected == i,
                     onClick = { selected = i },
-                    label = { Text(label, style = MaterialTheme.typography.labelLarge) },
+                    label = { Text(if (locked) "$label 🔒" else label, style = MaterialTheme.typography.labelLarge) },
                     shape = RoundedCornerShape(50),
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MaterialTheme.colorScheme.primary,
@@ -112,8 +113,16 @@ fun CheckScreen(onPremium: () -> Unit, onTour: () -> Unit, onPlan: () -> Unit) {
                         PremiumLock("Check if your passwords have leaked, privately. Your password never leaves your phone.", onPremium, onTour)
                     }
                 } else PasswordCheck()
-                2 -> WebsiteCheck(onCheckEmail = { selected = 0 })
-                else -> PhoneCheck()
+                2 -> if (Features.SERVICE_CHECK_PREMIUM && !state.isPremium) {
+                    Column(Modifier.padding(16.dp)) {
+                        PremiumLock("Find out if a company you use has been hacked, and what to do about it.", onPremium, onTour)
+                    }
+                } else WebsiteCheck(onCheckEmail = { selected = 0 })
+                else -> if (Features.DEVICE_CHECK_PREMIUM && !state.isPremium) {
+                    Column(Modifier.padding(16.dp)) {
+                        PremiumLock("Check that your phone and apps like Facebook, Instagram, TikTok and Gmail are up to date and set up safely.", onPremium, onTour)
+                    }
+                } else PhoneCheck()
             }
         }
     }

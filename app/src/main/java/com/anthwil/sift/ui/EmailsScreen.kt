@@ -378,6 +378,20 @@ private fun EmailResultCard(
         // One step at a time
         val suggestions = FixPlan.suggestedFor(email, completed)
         if (suggestions.isNotEmpty()) {
+            if (!premium) {
+                Surface(color = colors.primaryContainer, shape = RoundedCornerShape(20.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Your step-by-step fix plan is ready", style = MaterialTheme.typography.titleMedium, color = colors.onPrimaryContainer)
+                        Text(
+                            "Sift has ${plural(FixPlan.tasksFor(email).size + 1, "simple step")} to protect you from these leaks, " +
+                                "with easy instructions for each one. It'll also let you know if your email shows up in a new leak.",
+                            style = MaterialTheme.typography.bodyLarge, color = colors.onPrimaryContainer,
+                        )
+                        Button(onClick = onPremium, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Try free for 7 days") }
+                        TextButton(onClick = onTour, modifier = Modifier.fillMaxWidth()) { Text("See what's included") }
+                    }
+                }
+            } else {
             Text("Your next step", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
             StepCard(1, suggestions.first(), done = false, onToggle = onToggleTask, featured = true)
             val rest = suggestions.drop(1)
@@ -408,6 +422,7 @@ private fun EmailResultCard(
                     }
                 }
             }
+        }
         }
 
         // Breach list (collapsed by default)
