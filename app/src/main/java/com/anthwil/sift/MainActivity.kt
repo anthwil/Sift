@@ -96,7 +96,7 @@ private val tabs = listOf(
 private val titles = mapOf(
     "home" to "", "check" to "Check", "plan" to "Your plan", "protect" to "Protect",
     "device" to "Phone checkup", "services" to "Service breaches", "password" to "Password check",
-    "brokers" to "Data brokers", "accounts" to "Account inventory", "premium" to "Premium",
+    "brokers" to "People-search sites", "accounts" to "Key accounts", "premium" to "Premium",
     "settings" to "Settings", "demo" to "What Premium includes",
 )
 

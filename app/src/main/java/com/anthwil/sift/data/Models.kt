@@ -23,6 +23,8 @@ data class MonitoredEmail(
 data class AccountEntry(
     val id: String,
     val name: String,
+    /** KnownAccounts id ("google", "bank"…) or "" for a custom account. */
+    val kind: String = "",
     val has2fa: Boolean = false,
     val uniquePassword: Boolean = false,
 )
