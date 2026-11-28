@@ -59,6 +59,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -95,23 +96,23 @@ import java.time.Year
 
 // ---------- Friendly labels and risk ----------
 
-private data class DataKind(val icon: ImageVector, val label: String, val sensitive: Boolean)
+private data class DataKind(val icon: ImageVector, val label: String, val sensitive: Boolean, val why: String = "")
 
 private fun kindOf(raw: String): DataKind {
     val r = raw.lowercase()
     return when {
-        "password" in r -> DataKind(Icons.Rounded.Key, "Password", true)
-        "security question" in r -> DataKind(Icons.Rounded.Lock, "Security answers", true)
-        "credit card" in r || "bank" in r || "payment" in r -> DataKind(Icons.Rounded.CreditCard, "Payment info", true)
-        "date of birth" in r -> DataKind(Icons.Rounded.Cake, "Birthday", true)
-        "social security" in r || "government" in r || "passport" in r -> DataKind(Icons.Rounded.Shield, "ID numbers", true)
-        "phone" in r -> DataKind(Icons.Rounded.Phone, "Phone number", false)
-        "physical address" in r || "home address" in r -> DataKind(Icons.Rounded.Home, "Home address", false)
-        "email" in r -> DataKind(Icons.Rounded.Email, "Email", false)
-        "username" in r -> DataKind(Icons.Rounded.AlternateEmail, "Username", false)
-        "name" in r -> DataKind(Icons.Rounded.Person, "Name", false)
-        "ip address" in r -> DataKind(Icons.Rounded.Public, "IP address", false)
-        else -> DataKind(Icons.Rounded.Info, raw, false)
+        "password" in r -> DataKind(Icons.Rounded.Key, "Password", true, "Someone could try it to sign in as you.")
+        "security question" in r -> DataKind(Icons.Rounded.Lock, "Security answers", true, "Like \"your first pet's name\". Used to reset passwords.")
+        "credit card" in r || "bank" in r || "payment" in r -> DataKind(Icons.Rounded.CreditCard, "Card or bank details", true, "Check your statements for charges you didn't make.")
+        "birth" in r -> DataKind(Icons.Rounded.Cake, "Birthday", true, "Can help someone pretend to be you.")
+        "social security" in r || "government" in r || "passport" in r -> DataKind(Icons.Rounded.Shield, "ID numbers", true, "Can be used to open accounts in your name.")
+        "phone" in r -> DataKind(Icons.Rounded.Phone, "Phone number", true, "You may get more scam calls and texts.")
+        "physical address" in r || "home address" in r -> DataKind(Icons.Rounded.Home, "Home address", true, "Shows where you live.")
+        "email" in r -> DataKind(Icons.Rounded.Email, "email", false)
+        "username" in r -> DataKind(Icons.Rounded.AlternateEmail, "username", false)
+        "name" in r -> DataKind(Icons.Rounded.Person, "name", false)
+        "ip address" in r -> DataKind(Icons.Rounded.Public, "internet location", false)
+        else -> DataKind(Icons.Rounded.Info, raw.lowercase(), false)
     }
 }
 
@@ -335,76 +336,76 @@ private fun EmailResultCard(
         }
 
         if (n > 0) {
-        // Friendly summary
-        val risk = riskOf(email.breaches)
-        val (bg, fg) = when (risk) {
-            Risk.High -> colors.tertiaryContainer to colors.onTertiaryContainer
-            Risk.Medium -> colors.secondaryContainer to colors.onSecondaryContainer
-            Risk.Low -> colors.primaryContainer to colors.onPrimaryContainer
-        }
-        Surface(color = bg, shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Found in ${plural(n, "breach", "breaches")}", fontWeight = FontWeight.Bold, color = fg,
-                        style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    Surface(color = fg.copy(alpha = 0.12f), shape = RoundedCornerShape(50)) {
-                        Text(risk.label, Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                            style = MaterialTheme.typography.labelMedium, color = fg)
-                    }
-                }
+        // Calm summary
+        val oldCount = email.breaches.count { (it.date.take(4).toIntOrNull() ?: 9999) <= Year.now().value - 5 }
+        Surface(color = colors.secondaryContainer, shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Your email was in ${plural(n, "data leak")}", style = MaterialTheme.typography.titleLarge,
+                    color = colors.onSecondaryContainer)
                 Text(
-                    "Don't panic. This happens to most people. Follow the steps below and you'll be in good shape.",
-                    style = MaterialTheme.typography.bodyMedium, color = fg,
+                    when {
+                        oldCount == n -> "They're all from years ago. A few quick fixes will protect you."
+                        oldCount > 0 -> "Most are from years ago. A few quick fixes will protect you."
+                        else -> "This happens to most people. A few quick fixes will protect you."
+                    },
+                    style = MaterialTheme.typography.bodyLarge, color = colors.onSecondaryContainer,
                 )
             }
         }
 
-        // What got out
+        // What was leaked, in plain words
         val kinds = email.breaches.flatMap { it.exposedData }.map(::kindOf).distinctBy { it.label }
-            .sortedByDescending { it.sensitive }
-        Text("What got out", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            kinds.forEach { k ->
-                Surface(
-                    color = if (k.sensitive) colors.tertiaryContainer else colors.surfaceContainer,
-                    shape = RoundedCornerShape(50),
-                ) {
-                    Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(k.icon, null, Modifier.size(16.dp),
-                            tint = if (k.sensitive) colors.onTertiaryContainer else colors.onSurfaceVariant)
-                        Text("  ${k.label}", style = MaterialTheme.typography.labelLarge,
-                            color = if (k.sensitive) colors.onTertiaryContainer else colors.onSurface)
+        val important = kinds.filter { it.sensitive }
+        val minor = kinds.filterNot { it.sensitive }
+        if (important.isNotEmpty()) {
+            Text("What needs your attention", style = MaterialTheme.typography.titleMedium)
+            important.forEach { k ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBubble(k.icon, colors.tertiaryContainer, colors.tertiary, 40)
+                    Column(Modifier.padding(start = 12.dp)) {
+                        Text(k.label, style = MaterialTheme.typography.titleSmall)
+                        Text(k.why, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                     }
                 }
             }
         }
+        if (minor.isNotEmpty()) {
+            val list = minor.map { it.label }.let { l -> if (l.size == 1) l[0] else l.dropLast(1).joinToString(", ") + " and " + l.last() }
+            Text("Also included: your $list. These are common and low risk.",
+                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        }
 
-        // Suggested actions
+        // One step at a time
         val suggestions = FixPlan.suggestedFor(email, completed)
         if (suggestions.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Lightbulb, null, tint = colors.primary, modifier = Modifier.size(20.dp))
-                Text("  Suggested next steps", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            }
-            val visible = if (premium) suggestions else suggestions.take(1)
-            visible.forEachIndexed { i, t -> StepCard(i + 1, t, done = false, onToggle = onToggleTask) }
-            if (!premium && suggestions.size > 1) {
-                Surface(color = colors.secondaryContainer, shape = RoundedCornerShape(16.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("+${plural(suggestions.size - 1, "more step")} ready for you",
-                            fontWeight = FontWeight.SemiBold, color = colors.onSecondaryContainer)
-                        Text("Unlock your full plan, breach details, and alerts for new breaches.",
-                            style = MaterialTheme.typography.bodySmall, color = colors.onSecondaryContainer)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = onPremium) { Text("Try free for 7 days") }
-                            TextButton(onClick = onTour) { Text("See what's included") }
+            Text("Your next step", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
+            StepCard(1, suggestions.first(), done = false, onToggle = onToggleTask, featured = true)
+            val rest = suggestions.drop(1)
+            if (rest.isNotEmpty()) {
+                if (premium) {
+                    Text("Coming up after that", style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant)
+                    rest.forEachIndexed { i, t ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(26.dp).background(colors.surfaceContainer, CircleShape), contentAlignment = Alignment.Center) {
+                                Text("${i + 2}", style = MaterialTheme.typography.labelLarge, color = colors.primary)
+                            }
+                            Text(t.title, Modifier.padding(start = 10.dp), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
-                }
-            } else if (premium) {
-                TextButton(onClick = onPlan) {
-                    Text("See your full plan")
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.padding(start = 4.dp).size(18.dp))
+                    OutlinedButton(onClick = onPlan, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                        Text("See all my steps")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.padding(start = 6.dp).size(18.dp))
+                    }
+                } else {
+                    Surface(color = colors.surfaceContainer, shape = RoundedCornerShape(20.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("${plural(rest.size, "more step")} ready for you", style = MaterialTheme.typography.titleSmall)
+                            Text("Premium walks you through every step and lets you know if your email shows up in a new leak.",
+                                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                            Button(onClick = onPremium, modifier = Modifier.fillMaxWidth()) { Text("Try free for 7 days") }
+                            TextButton(onClick = onTour, modifier = Modifier.fillMaxWidth()) { Text("See what's included") }
+                        }
+                    }
                 }
             }
         }
@@ -417,7 +418,7 @@ private fun EmailResultCard(
                 Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Where it came from (${n})", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                Text("Which websites leaked it (${n})", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                 Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
             }
             AnimatedVisibility(open) {
