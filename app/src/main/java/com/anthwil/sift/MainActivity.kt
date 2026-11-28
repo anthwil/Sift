@@ -129,7 +129,7 @@ private fun AppRoot() {
     ) { padding ->
         NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding)) {
             composable("home") { HomeScreen(onEmails = { goTab("emails") }, onPlan = { goTab("plan") }, onPremium = { go("premium") }, onTour = { go("demo") }) }
-            composable("emails") { EmailsScreen(onPremium = { go("premium") }, onTour = { go("demo") }) }
+            composable("emails") { EmailsScreen(onPremium = { go("premium") }, onTour = { go("demo") }, onPlan = { goTab("plan") }) }
             composable("plan") { PlanScreen(onPremium = { go("premium") }, onTour = { go("demo") }) }
             composable("tools") { ToolsScreen(onOpen = { go(it) }) }
             composable("device") { DeviceScreen() }

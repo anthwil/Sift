@@ -1,6 +1,7 @@
 package com.anthwil.sift.logic
 
 import com.anthwil.sift.data.AppState
+import com.anthwil.sift.data.MonitoredEmail
 
 data class FixTask(
     val id: String,
@@ -53,36 +54,65 @@ object FixPlan {
             3, 3),
     )
 
-    fun build(state: AppState): List<FixTask> {
+    /** Tasks triggered by one email's breaches (no general baseline tasks). */
+    fun tasksFor(email: MonitoredEmail): List<FixTask> {
         val out = LinkedHashMap<String, FixTask>()
         fun add(t: FixTask) { out.putIfAbsent(t.id, t) }
 
-        for (email in state.emails) {
-            for (b in email.breaches) {
-                val classes = b.exposedData.map { it.lowercase() }
-                fun has(vararg keys: String) = classes.any { c -> keys.any { c.contains(it) } }
-                val site = b.domain.takeIf { it.isNotBlank() }?.let { "https://$it" }
+        for (b in email.breaches) {
+            val classes = b.exposedData.map { it.lowercase() }
+            fun has(vararg keys: String) = classes.any { c -> keys.any { c.contains(it) } }
+            // Combo lists and scraped dumps have no real website behind them.
+            val isSite = b.domain.isNotBlank()
+            val site = if (isSite) "https://${b.domain}" else null
+            val year = b.date.take(4).toIntOrNull()
 
-                if (has("password")) add(FixTask("pw:${b.name}", "Change your ${b.name} password",
+            if (has("password")) {
+                if (isSite) add(FixTask("pw:${b.name}", "Change your ${b.name} password",
                     "Your ${b.name} password (${email.address}) was leaked. Change it, and change it anywhere else you used the same one.",
                     5, 1, site, b.name))
-                if (has("security question")) add(FixTask("secq:${b.name}", "Change your ${b.name} security answers",
-                    "Security questions and answers were exposed. Update them, and avoid real answers (use random ones saved in a password manager).",
-                    3, 2, site, b.name))
-                if (has("phone")) add(carrierPin)
-                if (has("physical address", "home address", "geographic")) add(brokers)
-                if (has("date of birth", "social security", "ssn", "government", "passport", "driver")) {
-                    freezes.forEach { add(it.copy(priority = 1)) }
-                    add(ipPin)
-                }
-                if (has("credit card", "bank", "payment", "card")) add(FixTask("card:${b.name}", "Check your statements for ${b.name}",
-                    "Payment details were exposed. Look for charges you don't recognize, and ask your bank for a new card if the one you used is still active.",
-                    4, 1))
-                if (has("email")) add(FixTask("phish:${b.name}", "Watch for fake ${b.name} emails",
+                else add(FixTask("pw-old:${email.address}", "Retire your old passwords",
+                    "A password linked to ${email.address} showed up in a leaked password list" +
+                        (if (year != null) " from around $year" else "") +
+                        ". Change any password you've used since then, starting with your email and bank.",
+                    5, 1))
+            }
+            if (has("security question")) add(FixTask("secq:${b.name}", "Change your ${b.name} security answers",
+                "Security questions and answers were exposed. Update them, and avoid real answers (use random ones saved in a password manager).",
+                3, 2, site, b.name))
+            if (has("phone")) add(carrierPin)
+            if (has("physical address", "home address", "geographic")) add(brokers)
+            if (has("date of birth", "social security", "ssn", "government", "passport", "driver")) {
+                freezes.forEach { add(it.copy(priority = 1)) }
+                add(ipPin)
+            }
+            if (has("credit card", "bank", "payment", "card")) add(FixTask("card:${b.name}", "Check your statements for ${b.name}",
+                "Payment details were exposed. Look for charges you don't recognize, and ask your bank for a new card if the one you used is still active.",
+                4, 1))
+            if (has("email")) {
+                if (isSite) add(FixTask("phish:${b.name}", "Watch for fake ${b.name} emails",
                     "Scammers use leaked lists to send convincing messages. If you get an unexpected email about ${b.name}, don't click its links: go to the site yourself.",
+                    1, 4))
+                else add(FixTask("phish-lists:${email.address}", "Expect more spam and phishing",
+                    "${email.address} is on lists that spammers trade. Be extra careful with links in unexpected emails, and turn on your email's spam filter.",
                     1, 4))
             }
         }
+        return out.values.sortedBy { it.priority }
+    }
+
+    /** Top steps to suggest right under an email's result. */
+    fun suggestedFor(email: MonitoredEmail, done: Set<String>, max: Int = 3): List<FixTask> =
+        (tasksFor(email) + baseline.first { it.id == "2fa-email" })
+            .distinctBy { it.id }
+            .filter { it.id !in done }
+            .sortedBy { it.priority }
+            .take(max)
+
+    fun build(state: AppState): List<FixTask> {
+        val out = LinkedHashMap<String, FixTask>()
+        fun add(t: FixTask) { out.putIfAbsent(t.id, t) }
+        state.emails.forEach { e -> tasksFor(e).forEach { add(it) } }
         baseline.forEach { add(it) }
         freezes.forEach { add(it) }
         return out.values.sortedBy { it.priority }

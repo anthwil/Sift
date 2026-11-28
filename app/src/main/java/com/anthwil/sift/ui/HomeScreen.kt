@@ -69,8 +69,8 @@ fun HomeScreen(onEmails: () -> Unit, onPlan: () -> Unit, onPremium: () -> Unit, 
                 Text("Check an email to see which data breaches it's been in.")
                 Button(onClick = onEmails) { Text("Check my email") }
             } else {
-                Text("${breaches.size} breach(es) across ${state.emails.size} email(s)")
-                Text("$openTasks task(s) in your plan", style = MaterialTheme.typography.bodyMedium)
+                Text("${breaches.size} ${if (breaches.size == 1) "breach" else "breaches"} across ${state.emails.size} ${if (state.emails.size == 1) "email" else "emails"}")
+                Text("$openTasks ${if (openTasks == 1) "step" else "steps"} in your plan", style = MaterialTheme.typography.bodyMedium)
                 OutlinedButton(onClick = if (state.isPremium) onPlan else onPremium) {
                     Text(if (state.isPremium) "Open my plan" else "See what to fix")
                 }

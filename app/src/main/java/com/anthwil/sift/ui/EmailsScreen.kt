@@ -1,28 +1,58 @@
 package com.anthwil.sift.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.AlternateEmail
+import androidx.compose.material.icons.rounded.Cake
+import androidx.compose.material.icons.rounded.Celebration
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,29 +61,86 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anthwil.sift.Features
 import com.anthwil.sift.SiftApp
+import com.anthwil.sift.data.Breach
 import com.anthwil.sift.data.MonitoredEmail
 import com.anthwil.sift.data.isPremium
-import com.anthwil.sift.net.isValidEmail
+import com.anthwil.sift.logic.FixPlan
+import com.anthwil.sift.logic.FixTask
 import com.anthwil.sift.net.XonApi
+import com.anthwil.sift.net.isValidEmail
 import kotlinx.coroutines.launch
+import java.time.Year
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+// ---------- Friendly labels and risk ----------
+
+private data class DataKind(val icon: ImageVector, val label: String, val sensitive: Boolean)
+
+private fun kindOf(raw: String): DataKind {
+    val r = raw.lowercase()
+    return when {
+        "password" in r -> DataKind(Icons.Rounded.Key, "Password", true)
+        "security question" in r -> DataKind(Icons.Rounded.Lock, "Security answers", true)
+        "credit card" in r || "bank" in r || "payment" in r -> DataKind(Icons.Rounded.CreditCard, "Payment info", true)
+        "date of birth" in r -> DataKind(Icons.Rounded.Cake, "Birthday", true)
+        "social security" in r || "government" in r || "passport" in r -> DataKind(Icons.Rounded.Shield, "ID numbers", true)
+        "phone" in r -> DataKind(Icons.Rounded.Phone, "Phone number", false)
+        "physical address" in r || "home address" in r -> DataKind(Icons.Rounded.Home, "Home address", false)
+        "email" in r -> DataKind(Icons.Rounded.Email, "Email", false)
+        "username" in r -> DataKind(Icons.Rounded.AlternateEmail, "Username", false)
+        "name" in r -> DataKind(Icons.Rounded.Person, "Name", false)
+        "ip address" in r -> DataKind(Icons.Rounded.Public, "IP address", false)
+        else -> DataKind(Icons.Rounded.Info, raw, false)
+    }
+}
+
+private enum class Risk(val label: String) { Low("Low risk"), Medium("Medium risk"), High("Worth fixing soon") }
+
+private fun riskOf(breaches: List<Breach>): Risk {
+    val kinds = breaches.flatMap { it.exposedData }.map(::kindOf)
+    return when {
+        kinds.any { it.sensitive } -> Risk.High
+        kinds.any { it.label == "Phone number" || it.label == "Home address" } -> Risk.Medium
+        else -> Risk.Low
+    }
+}
+
+private fun plural(n: Int, one: String, many: String = one + "s") = if (n == 1) "1 $one" else "$n $many"
+
+private fun ago(ms: Long): String {
+    if (ms == 0L) return ""
+    val mins = (System.currentTimeMillis() - ms) / 60_000
+    return when {
+        mins < 2 -> "Checked just now"
+        mins < 60 -> "Checked $mins min ago"
+        mins < 60 * 24 -> "Checked ${mins / 60} hr ago"
+        else -> "Checked ${mins / (60 * 24)} days ago"
+    }
+}
+
+// ---------- Screen ----------
+
 @Composable
-fun EmailsScreen(onPremium: () -> Unit, onTour: () -> Unit) {
+fun EmailsScreen(onPremium: () -> Unit, onTour: () -> Unit, onPlan: () -> Unit = {}) {
     val store = SiftApp.instance.store
     val state by store.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    val focus = LocalFocusManager.current
     val canAdd = state.isPremium || state.emails.size < Features.FREE_EMAIL_LIMIT
 
     fun check(address: String) {
@@ -68,7 +155,7 @@ fun EmailsScreen(onPremium: () -> Unit, onTour: () -> Unit) {
                 store.update { s ->
                     val updated = MonitoredEmail(email, breaches, now)
                     val exists = s.emails.any { it.address == email }
-                    s.copy(emails = if (exists) s.emails.map { if (it.address == email) updated else it } else s.emails + updated)
+                    s.copy(emails = if (exists) s.emails.map { if (it.address == email) updated else it } else listOf(updated) + s.emails)
                 }
                 input = ""
             } catch (e: Exception) {
@@ -79,19 +166,32 @@ fun EmailsScreen(onPremium: () -> Unit, onTour: () -> Unit) {
         }
     }
 
+    fun toggleTask(id: String) = scope.launch {
+        store.update { s -> s.copy(completedTasks = if (id in s.completedTasks) s.completedTasks - id else s.completedTasks + id) }
+    }
+
     LazyColumn(
         Modifier.padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
             SectionCard {
-                SectionTitle("Check an email")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBubble(Icons.Rounded.Shield, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary)
+                    Column(Modifier.padding(start = 12.dp)) {
+                        Text("Is your email out there?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("We'll check known data breaches and tell you exactly what to do.",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 if (canAdd) {
                     OutlinedTextField(
                         value = input,
                         onValueChange = { input = it; error = null },
-                        label = { Text("Email address") },
+                        placeholder = { Text("you@example.com") },
+                        leadingIcon = { Icon(Icons.Rounded.Email, null) },
                         singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onAny = { check(input) }),
                         modifier = Modifier.fillMaxWidth(),
@@ -99,18 +199,18 @@ fun EmailsScreen(onPremium: () -> Unit, onTour: () -> Unit) {
                     Button(
                         onClick = { check(input) },
                         enabled = busy == null && isValidEmail(input),
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
                     ) {
                         if (busy != null) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                             Text("  Checking…")
-                        } else Text("Check")
+                        } else Text("Check my email", fontWeight = FontWeight.SemiBold)
                     }
-                    Text(
-                        "Your email is sent straight from your phone to XposedOrNot.com to search known breaches. Sift never sees or stores it on a server.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                    Text("🔒 Your email goes straight from your phone to XposedOrNot.com. Sift never stores it on a server.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    Text("Free accounts can check ${Features.FREE_EMAIL_LIMIT} email.")
+                    Text("Free accounts can check ${Features.FREE_EMAIL_LIMIT} email. Premium covers all of them.",
+                        style = MaterialTheme.typography.bodyMedium)
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
@@ -118,41 +218,235 @@ fun EmailsScreen(onPremium: () -> Unit, onTour: () -> Unit) {
         if (!canAdd) item { PremiumLock("Monitor all your email addresses and get alerts when they show up in new breaches.", onPremium, onTour) }
 
         items(state.emails, key = { it.address }) { email ->
-            SectionCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(email.address, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                    if (busy == email.address) {
-                        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    } else {
-                        IconButton(onClick = { check(email.address) }, enabled = busy == null) {
-                            Icon(Icons.Filled.Refresh, "Check again")
-                        }
-                    }
-                    IconButton(onClick = {
-                        scope.launch { store.update { s -> s.copy(emails = s.emails.filter { it.address != email.address }) } }
-                    }) { Icon(Icons.Filled.Delete, "Remove") }
-                }
-                val n = email.breaches.size
-                Text(
-                    if (n == 0) "No known breaches. Nice." else "Found in $n breach(es)",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (n == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                )
-                if (n > 0 && !state.isPremium) {
-                    Text("Start a free trial to see which breaches, what was exposed, and how to fix it.")
-                    Button(onClick = onPremium) { Text("See details") }
-                }
-                if (state.isPremium) {
-                    email.breaches.forEach { b ->
-                        HorizontalDivider()
-                        Text(b.name + (if (b.date.isNotBlank()) " (${b.date})" else ""), fontWeight = FontWeight.SemiBold)
-                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            b.exposedData.forEach { d -> AssistChip(onClick = {}, label = { Text(d) }) }
-                        }
+            EmailResultCard(
+                email = email,
+                premium = state.isPremium,
+                completed = state.completedTasks,
+                refreshing = busy == email.address,
+                onRefresh = { check(email.address) },
+                onRemove = { scope.launch { store.update { s -> s.copy(emails = s.emails.filter { it.address != email.address }) } } },
+                onToggleTask = { toggleTask(it) },
+                onPremium = onPremium,
+                onTour = onTour,
+                onPlan = onPlan,
+            )
+        }
+        item { Spacer(Modifier.height(8.dp)) }
+    }
+}
+
+// ---------- Pieces ----------
+
+@Composable
+private fun IconBubble(icon: ImageVector, bg: Color, fg: Color, size: Int = 44) {
+    Box(Modifier.size(size.dp).background(bg, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = fg, modifier = Modifier.size((size * 0.5).dp))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EmailResultCard(
+    email: MonitoredEmail,
+    premium: Boolean,
+    completed: Set<String>,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+    onRemove: () -> Unit,
+    onToggleTask: (String) -> Unit,
+    onPremium: () -> Unit,
+    onTour: () -> Unit,
+    onPlan: () -> Unit,
+) {
+    val n = email.breaches.size
+    val colors = MaterialTheme.colorScheme
+
+    SectionCard(Modifier.animateContentSize()) {
+        // Header
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).background(colors.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                Text(email.address.first().uppercase(), color = colors.onSecondaryContainer, fontWeight = FontWeight.Bold)
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(email.address, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(ago(email.lastChecked), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            }
+            if (refreshing) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+            else IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, "Check again", tint = colors.onSurfaceVariant) }
+            IconButton(onClick = onRemove) { Icon(Icons.Rounded.Delete, "Remove", tint = colors.onSurfaceVariant) }
+        }
+
+        if (n == 0) {
+            Surface(color = colors.primaryContainer, shape = RoundedCornerShape(16.dp)) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Celebration, null, tint = colors.primary)
+                    Column(Modifier.padding(start = 12.dp)) {
+                        Text("Good news: no known breaches!", fontWeight = FontWeight.SemiBold, color = colors.onPrimaryContainer)
+                        Text("Keep it that way with strong, unique passwords and 2-step login.",
+                            style = MaterialTheme.typography.bodySmall, color = colors.onPrimaryContainer)
                     }
                 }
             }
         }
-        item { androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp)) }
+
+        if (n > 0) {
+        // Friendly summary
+        val risk = riskOf(email.breaches)
+        val (bg, fg) = when (risk) {
+            Risk.High -> colors.tertiaryContainer to colors.onTertiaryContainer
+            Risk.Medium -> colors.secondaryContainer to colors.onSecondaryContainer
+            Risk.Low -> colors.primaryContainer to colors.onPrimaryContainer
+        }
+        Surface(color = bg, shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Found in ${plural(n, "breach", "breaches")}", fontWeight = FontWeight.Bold, color = fg,
+                        style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Surface(color = fg.copy(alpha = 0.12f), shape = RoundedCornerShape(50)) {
+                        Text(risk.label, Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                            style = MaterialTheme.typography.labelMedium, color = fg)
+                    }
+                }
+                Text(
+                    "Don't panic. This happens to most people. Follow the steps below and you'll be in good shape.",
+                    style = MaterialTheme.typography.bodyMedium, color = fg,
+                )
+            }
+        }
+
+        // What got out
+        val kinds = email.breaches.flatMap { it.exposedData }.map(::kindOf).distinctBy { it.label }
+            .sortedByDescending { it.sensitive }
+        Text("What got out", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            kinds.forEach { k ->
+                Surface(
+                    color = if (k.sensitive) colors.tertiaryContainer else colors.surfaceContainer,
+                    shape = RoundedCornerShape(50),
+                ) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(k.icon, null, Modifier.size(16.dp),
+                            tint = if (k.sensitive) colors.onTertiaryContainer else colors.onSurfaceVariant)
+                        Text("  ${k.label}", style = MaterialTheme.typography.labelLarge,
+                            color = if (k.sensitive) colors.onTertiaryContainer else colors.onSurface)
+                    }
+                }
+            }
+        }
+
+        // Suggested actions
+        val suggestions = FixPlan.suggestedFor(email, completed)
+        if (suggestions.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Lightbulb, null, tint = colors.primary, modifier = Modifier.size(20.dp))
+                Text("  Suggested next steps", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            }
+            val visible = if (premium) suggestions else suggestions.take(1)
+            visible.forEachIndexed { i, t -> ActionRow(i + 1, t, onToggleTask) }
+            if (!premium && suggestions.size > 1) {
+                Surface(color = colors.secondaryContainer, shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("+${plural(suggestions.size - 1, "more step")} ready for you",
+                            fontWeight = FontWeight.SemiBold, color = colors.onSecondaryContainer)
+                        Text("Unlock your full plan, breach details, and alerts for new breaches.",
+                            style = MaterialTheme.typography.bodySmall, color = colors.onSecondaryContainer)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = onPremium) { Text("Try free for 7 days") }
+                            TextButton(onClick = onTour) { Text("See what's included") }
+                        }
+                    }
+                }
+            } else if (premium) {
+                TextButton(onClick = onPlan) {
+                    Text("See your full plan")
+                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.padding(start = 4.dp).size(18.dp))
+                }
+            }
+        }
+
+        // Breach list (collapsed by default)
+        if (premium) {
+            var open by remember { mutableStateOf(false) }
+            HorizontalDivider(color = colors.outlineVariant)
+            Row(
+                Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Where it came from (${n})", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+            }
+            AnimatedVisibility(open) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    email.breaches.sortedByDescending { it.date }.forEach { BreachRow(it) }
+                }
+            }
+        }
+        }
+    }
+}
+
+@Composable
+private fun ActionRow(number: Int, task: FixTask, onToggle: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    Surface(color = colors.surfaceContainer, shape = RoundedCornerShape(16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Top) {
+            Box(Modifier.size(28.dp).background(colors.primary, CircleShape), contentAlignment = Alignment.Center) {
+                Text("$number", color = colors.onPrimary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(task.title, fontWeight = FontWeight.SemiBold)
+                Text(task.detail, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    task.link?.let { link ->
+                        FilledTonalButton(onClick = { openUrl(ctx, link) }) { Text("Do it") }
+                    }
+                    TextButton(onClick = { onToggle(task.id) }) {
+                        Icon(Icons.Rounded.Check, null, Modifier.size(18.dp))
+                        Text(" Done")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BreachRow(b: Breach) {
+    val colors = MaterialTheme.colorScheme
+    var expanded by remember { mutableStateOf(false) }
+    val year = b.date.take(4).toIntOrNull()
+    val old = year != null && Year.now().value - year >= 5
+
+    Column(Modifier.fillMaxWidth().clickable { expanded = !expanded }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(32.dp).background(colors.surfaceContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                Text(b.name.first().uppercase(), fontWeight = FontWeight.Bold, color = colors.primary)
+            }
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text(b.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (year != null) Text("$year", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    if (old) {
+                        Surface(color = colors.surfaceContainer, shape = RoundedCornerShape(50), modifier = Modifier.padding(start = 6.dp)) {
+                            Text("Old", Modifier.padding(horizontal = 8.dp, vertical = 1.dp), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+            Row {
+                b.exposedData.map(::kindOf).distinctBy { it.label }.take(5).forEach {
+                    Icon(it.icon, it.label, Modifier.padding(start = 4.dp).size(16.dp),
+                        tint = if (it.sensitive) colors.tertiary else colors.onSurfaceVariant)
+                }
+            }
+        }
+        AnimatedVisibility(expanded) {
+            Column(Modifier.padding(start = 42.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(b.exposedData.joinToString { kindOf(it).label }, style = MaterialTheme.typography.bodySmall)
+                if (b.description.isNotBlank()) Text(b.description.take(400),
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            }
+        }
     }
 }
