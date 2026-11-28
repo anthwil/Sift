@@ -1,0 +1,90 @@
+package com.anthwil.sift.logic
+
+import com.anthwil.sift.data.AppState
+
+data class FixTask(
+    val id: String,
+    val title: String,
+    val detail: String,
+    val weight: Int,
+    /** Lower = more urgent. Drives the "This week" list. */
+    val priority: Int,
+    val link: String? = null,
+    val linkLabel: String = "Open",
+)
+
+/**
+ * Turns breach results into a personal action plan. Each type of exposed data
+ * maps to concrete steps. Written once, works for every user, costs nothing.
+ */
+object FixPlan {
+    const val THIS_WEEK_COUNT = 5
+
+    private val freezes = listOf(
+        FixTask("freeze-equifax", "Freeze your credit at Equifax",
+            "A freeze stops anyone from opening credit in your name. It's free and doesn't affect your score. You can lift it any time you apply for credit.",
+            4, 2, "https://www.equifax.com/personal/credit-report-services/credit-freeze/", "Equifax"),
+        FixTask("freeze-experian", "Freeze your credit at Experian",
+            "Same as Equifax: free, no score impact, and you can lift it when needed.",
+            4, 2, "https://www.experian.com/freeze/center.html", "Experian"),
+        FixTask("freeze-transunion", "Freeze your credit at TransUnion",
+            "The third bureau. All three need a freeze to fully protect you.",
+            4, 2, "https://www.transunion.com/credit-freeze", "TransUnion"),
+    )
+
+    private val carrierPin = FixTask("carrier-pin", "Set a port-out PIN with your carrier",
+        "Your phone number was exposed. A carrier PIN blocks \"SIM swap\" scams, where someone moves your number to their phone to steal your 2FA codes. Search your carrier's app for \"number lock\" or \"port-out PIN\".",
+        4, 1)
+
+    private val brokers = FixTask("brokers", "Remove yourself from people-search sites",
+        "Your home address was exposed. People-search sites combine leaks like this into public profiles. Use the Data brokers tool (Tools tab) to find and remove your listings.",
+        3, 2)
+
+    private val ipPin = FixTask("irs-ip-pin", "Get an IRS Identity Protection PIN",
+        "Sensitive ID data was exposed. An IP PIN stops anyone else from filing a tax return in your name.",
+        3, 2, "https://www.irs.gov/identity-theft-fraud-scams/get-an-identity-protection-pin", "IRS")
+
+    private val baseline = listOf(
+        FixTask("2fa-email", "Turn on two-factor login for your email",
+            "Your email is the master key: it can reset every other password. Use an authenticator app or passkey rather than text messages if you can.",
+            5, 1),
+        FixTask("password-manager", "Start using a password manager",
+            "Unique passwords for every site mean one breach can't unlock the rest. Google Password Manager is built into Android and free.",
+            3, 3),
+    )
+
+    fun build(state: AppState): List<FixTask> {
+        val out = LinkedHashMap<String, FixTask>()
+        fun add(t: FixTask) { out.putIfAbsent(t.id, t) }
+
+        for (email in state.emails) {
+            for (b in email.breaches) {
+                val classes = b.exposedData.map { it.lowercase() }
+                fun has(vararg keys: String) = classes.any { c -> keys.any { c.contains(it) } }
+                val site = b.domain.takeIf { it.isNotBlank() }?.let { "https://$it" }
+
+                if (has("password")) add(FixTask("pw:${b.name}", "Change your ${b.name} password",
+                    "Your ${b.name} password (${email.address}) was leaked. Change it, and change it anywhere else you used the same one.",
+                    5, 1, site, b.name))
+                if (has("security question")) add(FixTask("secq:${b.name}", "Change your ${b.name} security answers",
+                    "Security questions and answers were exposed. Update them, and avoid real answers (use random ones saved in a password manager).",
+                    3, 2, site, b.name))
+                if (has("phone")) add(carrierPin)
+                if (has("physical address", "home address", "geographic")) add(brokers)
+                if (has("date of birth", "social security", "ssn", "government", "passport", "driver")) {
+                    freezes.forEach { add(it.copy(priority = 1)) }
+                    add(ipPin)
+                }
+                if (has("credit card", "bank", "payment", "card")) add(FixTask("card:${b.name}", "Check your statements for ${b.name}",
+                    "Payment details were exposed. Look for charges you don't recognize, and ask your bank for a new card if the one you used is still active.",
+                    4, 1))
+                if (has("email")) add(FixTask("phish:${b.name}", "Watch for fake ${b.name} emails",
+                    "Scammers use leaked lists to send convincing messages. If you get an unexpected email about ${b.name}, don't click its links: go to the site yourself.",
+                    1, 4))
+            }
+        }
+        baseline.forEach { add(it) }
+        freezes.forEach { add(it) }
+        return out.values.sortedBy { it.priority }
+    }
+}
