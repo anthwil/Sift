@@ -60,6 +60,7 @@ import androidx.compose.material3.SnackbarHostState
 import com.anthwil.sift.ui.LocalSnackbar
 import com.anthwil.sift.ui.LocalOpenRoute
 import com.anthwil.sift.ui.OnboardingScreen
+import com.anthwil.sift.data.isPremium
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -126,7 +127,7 @@ private fun AppRoot() {
         pendingRoute?.let { r -> goTab(r); pendingRoute = null }
     }
 
-    CompositionLocalProvider(LocalSnackbar provides snackbar, LocalOpenRoute provides { r -> go(r) }) {
+    CompositionLocalProvider(LocalSnackbar provides snackbar, LocalOpenRoute provides { r -> go(if (r == "brokers" && Features.BROKERS_PREMIUM && !appState.isPremium) "premium" else r) }) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
