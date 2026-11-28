@@ -56,6 +56,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import com.anthwil.sift.ui.LocalSnackbar
 import com.anthwil.sift.ui.LocalOpenRoute
+import com.anthwil.sift.ui.CheckNav
 import com.anthwil.sift.ui.OnboardingScreen
 import com.anthwil.sift.data.isPremium
 import androidx.compose.material.icons.rounded.Home
@@ -142,7 +143,13 @@ private fun AppRoot() {
         pendingRoute?.let { r -> goTab(r); pendingRoute = null }
     }
 
-    CompositionLocalProvider(LocalSnackbar provides snackbar, LocalOpenRoute provides { r -> go(if (r == "brokers" && Features.BROKERS_PREMIUM && !appState.isPremium) "premium" else r) }) {
+    CompositionLocalProvider(LocalSnackbar provides snackbar, LocalOpenRoute provides { r ->
+        when {
+            r == "check-phone" -> { CheckNav.requested.value = CheckNav.PHONE; goTab("check") }
+            r == "brokers" && Features.BROKERS_PREMIUM && !appState.isPremium -> go("premium")
+            else -> go(r)
+        }
+    }) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {

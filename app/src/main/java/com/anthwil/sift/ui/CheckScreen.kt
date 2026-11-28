@@ -80,6 +80,10 @@ private val checkKinds = listOf("📧  Email", "🔑  Password", "🌐  Website"
 @Composable
 fun CheckScreen(onPremium: () -> Unit, onTour: () -> Unit, onPlan: () -> Unit) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
+    val requested by CheckNav.requested.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(requested) {
+        requested?.let { selected = it; CheckNav.requested.value = null }
+    }
     val state by SiftApp.instance.store.state.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize()) {
@@ -370,7 +374,16 @@ private fun PhoneCheck() {
             style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
         AutoUpdateCard(
             on = state.autoUpdatesOn,
-            onSet = { v -> scope.launch { store.update { it.copy(autoUpdatesOn = v) } } },
+            onSet = { v ->
+                scope.launch {
+                    store.update {
+                        it.copy(
+                            autoUpdatesOn = v,
+                            completedTasks = if (v) it.completedTasks + "auto-updates" else it.completedTasks - "auto-updates",
+                        )
+                    }
+                }
+            },
         )
 
         // ---- Popular apps ----

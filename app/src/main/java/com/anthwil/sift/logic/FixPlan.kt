@@ -19,6 +19,8 @@ data class FixTask(
     val minutes: Int = 0,
     /** Simple numbered instructions behind "Show me how". */
     val howTo: List<String> = emptyList(),
+    /** Good habit for everyone, not tied to a leak. Shown in its own Plan section. */
+    val habit: Boolean = false,
 )
 
 /**
@@ -31,14 +33,15 @@ object FixPlan {
 
     private fun freeze(id: String, bureau: String, url: String) = FixTask(
         "freeze-$id", "Lock your credit at $bureau",
-        "This stops anyone from opening a loan or credit card in your name. It's free, and you can unlock it any time.",
-        4, 2, url, "Open $bureau", 5,
+        "This stops anyone from opening a loan or credit card in your name. It's free. You'll just need to unlock it before you apply for credit yourself.",
+        4, 5, url, "Open $bureau", 5,
         listOf(
             "Tap the button to open $bureau's website.",
             "Create a free account (you'll need your Social Security number to prove it's you).",
             "Choose \"Freeze\" or \"Lock\" your credit.",
             "Write down any PIN they give you and keep it somewhere safe.",
         ),
+        habit = true,
     )
 
     private val freezes = listOf(
@@ -71,7 +74,7 @@ object FixPlan {
 
     private val ipPin = FixTask(
         "irs-ip-pin", "Get a free tax PIN from the IRS",
-        "Your birthday or ID numbers were leaked. This PIN stops anyone from filing taxes in your name.",
+        "Your ID numbers were leaked. This PIN stops anyone from filing taxes in your name.",
         3, 2, "https://www.irs.gov/identity-theft-fraud-scams/get-an-identity-protection-pin", "Open IRS website", 10,
         listOf(
             "Tap the button to open the IRS page.",
@@ -89,12 +92,34 @@ object FixPlan {
         FixTask(
             "password-manager", "Let your phone remember your passwords",
             "Your phone can make a strong password for every account and fill it in for you, so you don't have to remember them.",
-            3, 3, "https://passwords.google.com", "Open my saved passwords", 5,
+            3, 5, "https://passwords.google.com", "Open my saved passwords", 5,
             listOf(
                 "Tap the button to see the passwords your phone already saves.",
                 "Next time a website asks you to make a password, tap \"Use suggested password\".",
                 "Your phone fills it in for you next time.",
             ),
+            habit = true,
+        ),
+        FixTask(
+            "auto-updates", "Let your apps update themselves",
+            "Updates fix safety holes. Turning on automatic updates means you never have to remember.",
+            3, 5, "app://check-phone", "Check my phone", 2,
+            listOf(
+                "Tap the button. Sift opens your phone check.",
+                "Scroll to \"Your apps\" and follow \"Turn on automatic updates\".",
+            ),
+            habit = true,
+        ),
+        FixTask(
+            "spot-fakes", "Learn to spot fake messages",
+            "Most scams start with a text or email that looks real. Real companies never ask for your password or a code.",
+            2, 5, PHISHING_QUIZ, "Take a 2-minute quiz", 2,
+            listOf(
+                "Tap the button to open Google's short quiz.",
+                "It shows you real-looking emails and helps you spot the fakes.",
+                "Remember: when in doubt, open the app or website yourself instead of tapping a link.",
+            ),
+            habit = true,
         ),
     )
 
@@ -133,7 +158,7 @@ object FixPlan {
     /** Tasks triggered by one email's breaches (no general baseline tasks). */
     fun tasksFor(email: MonitoredEmail): List<FixTask> {
         val out = LinkedHashMap<String, FixTask>()
-        fun add(t: FixTask) { out.putIfAbsent(t.id, t) }
+        fun add(t: FixTask) { mergeInto(out, t) }
 
         for (b in email.breaches) {
             val classes = b.exposedData.map { it.lowercase() }
@@ -179,9 +204,13 @@ object FixPlan {
             ))
             if (has("phone")) add(carrierPin)
             if (has("physical address", "home address", "geographic")) add(brokers)
-            if (has("birth", "social security", "ssn", "government", "passport", "driver")) {
-                freezes.forEach { add(it.copy(priority = 1)) }
+            if (has("social security", "ssn", "government", "passport", "driver")) {
+                // ID numbers can open credit in your name: freezing comes first.
+                freezes.forEach { add(it.copy(priority = 0, habit = false)) }
                 add(ipPin)
+            } else if (has("birth")) {
+                // A birthday alone is a smaller risk: recommended, after the quick wins.
+                freezes.forEach { add(it.copy(priority = 3, habit = false)) }
             }
             if (has("credit card", "bank", "payment", "card")) add(FixTask(
                 "card:${b.name}", "Look over your bank statements",
@@ -226,9 +255,15 @@ object FixPlan {
             .sortedBy { it.priority }
             .take(max)
 
+    /** Same task from two places: keep the most urgent version. */
+    private fun mergeInto(out: LinkedHashMap<String, FixTask>, t: FixTask) {
+        val existing = out[t.id]
+        if (existing == null || t.priority < existing.priority) out[t.id] = t
+    }
+
     fun build(state: AppState): List<FixTask> {
         val out = LinkedHashMap<String, FixTask>()
-        fun add(t: FixTask) { out.putIfAbsent(t.id, t) }
+        fun add(t: FixTask) { mergeInto(out, t) }
         state.emails.forEach { e -> tasksFor(e).forEach { add(it) } }
         add(twoFactorFor(state.emails.firstOrNull()?.address))
         baseline.forEach { add(it) }

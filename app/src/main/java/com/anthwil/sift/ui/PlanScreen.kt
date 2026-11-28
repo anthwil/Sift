@@ -52,13 +52,22 @@ fun PlanScreen(onPremium: () -> Unit, onTour: () -> Unit) {
 
     val tasks = FixPlan.build(state)
     val open = tasks.filter { it.id !in state.completedTasks }
-    val thisWeek = open.take(FixPlan.THIS_WEEK_COUNT)
-    val later = open.drop(FixPlan.THIS_WEEK_COUNT)
+    val steps = open.filterNot { it.habit }
+    val habits = open.filter { it.habit }
+    val thisWeek = steps.take(FixPlan.THIS_WEEK_COUNT)
+    val later = steps.drop(FixPlan.THIS_WEEK_COUNT)
     val done = tasks.filter { it.id in state.completedTasks }
     var showDone by remember { mutableStateOf(false) }
 
     fun toggle(id: String) = scope.launch {
-        store.update { s -> s.copy(completedTasks = if (id in s.completedTasks) s.completedTasks - id else s.completedTasks + id) }
+        store.update { s ->
+            val nowDone = id !in s.completedTasks
+            s.copy(
+                completedTasks = if (nowDone) s.completedTasks + id else s.completedTasks - id,
+                // Keep the phone check's auto-update card in sync.
+                autoUpdatesOn = if (id == "auto-updates") nowDone else s.autoUpdatesOn,
+            )
+        }
     }
 
     LazyColumn(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -76,8 +85,8 @@ fun PlanScreen(onPremium: () -> Unit, onTour: () -> Unit) {
                     strokeCap = androidx.compose.ui.graphics.StrokeCap.Round,
                 )
                 Text(
-                    if (state.emails.isEmpty()) "Check an email to add steps for your breaches. Here are the basics everyone should do."
-                    else "A few steps a week is plenty. Start with the ones at the top.",
+                    if (state.emails.isEmpty()) "Check your email to get steps made just for you. Until then, start with the good habits below."
+                    else "A few steps a week is plenty. Start with the one at the top.",
                     style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
                 )
             }
@@ -94,14 +103,26 @@ fun PlanScreen(onPremium: () -> Unit, onTour: () -> Unit) {
         }
 
         if (thisWeek.isNotEmpty()) {
-            item { SectionTitle("This week") }
+            item { SectionTitle("Your next steps") }
             items(thisWeek, key = { it.id }) { t ->
-                StepCard(thisWeek.indexOf(t) + 1, t, done = false, onToggle = { toggle(it) })
+                val i = thisWeek.indexOf(t)
+                StepCard(i + 1, t, done = false, onToggle = { toggle(it) }, featured = i == 0)
             }
         }
         if (later.isNotEmpty()) {
             item { Spacer(Modifier.height(4.dp)); SectionTitle("Coming up") }
             items(later, key = { it.id }) { t -> StepCard(null, t, done = false, onToggle = { toggle(it) }) }
+        }
+        if (habits.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(4.dp))
+                SectionTitle("Good habits for everyone")
+                Text("Smart for anyone, even with no leaks. Do them whenever you have a few minutes.",
+                    style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            }
+            items(habits, key = { it.id }) { t ->
+                StepCard(null, t, done = false, onToggle = { toggle(it) }, featured = steps.isEmpty() && habits.first() == t)
+            }
         }
         if (done.isNotEmpty()) {
             item {
