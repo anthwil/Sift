@@ -22,12 +22,12 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          if ! ./gradlew assembleDebug assembleTester --stacktrace 2>&1 | tee build.log; then
+          if ! ./gradlew assembleDebug assembleFull --stacktrace 2>&1 | tee build.log; then
             grep -E "^e: |What went wrong|error:|Exception|> " build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
           fi
           cp app/build/outputs/apk/debug/app-debug.apk sift-debug.apk
-          cp app/build/outputs/apk/tester/app-tester.apk sift-tester.apk
+          cp app/build/outputs/apk/full/app-full.apk sift-tester.apk
       - uses: actions/upload-artifact@v4
         with:
           name: sift-apks

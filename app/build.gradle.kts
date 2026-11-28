@@ -32,7 +32,7 @@ android {
 
     buildTypes {
         // Tester build: every Premium feature unlocked, installs alongside the normal app.
-        create("tester") {
+        create("full") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".tester"
             versionNameSuffix = "-tester"
