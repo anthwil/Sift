@@ -45,7 +45,7 @@ class Store(private val file: File) {
 }
 
 val AppState.isPremium: Boolean
-    get() = premiumActive || (BuildConfig.DEBUG && devPremium)
+    get() = BuildConfig.UNLOCK_ALL || premiumActive || (BuildConfig.DEBUG && devPremium)
 
 val AppState.allBreaches: List<Breach>
     get() = emails.flatMap { it.breaches }.distinctBy { it.name }

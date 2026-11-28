@@ -55,7 +55,12 @@ fun PremiumScreen(onTour: () -> Unit) {
         premiumFeatures.forEach { Text("•  $it") }
         if (!state.isPremium) OutlinedButton(onClick = onTour) { Text("Take the tour") }
 
-        if (state.isPremium) {
+        if (BuildConfig.UNLOCK_ALL) {
+            SectionCard {
+                Text("Tester build: every Premium feature is unlocked.", style = MaterialTheme.typography.titleMedium)
+                Text("No subscription needed. This version is for testing only.", style = MaterialTheme.typography.bodyMedium)
+            }
+        } else if (state.isPremium) {
             SectionCard {
                 Text("You're subscribed. Thank you!", style = MaterialTheme.typography.titleMedium)
                 OutlinedButton(onClick = { openUrl(ctx, "https://play.google.com/store/account/subscriptions") }) {

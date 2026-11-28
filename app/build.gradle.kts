@@ -15,6 +15,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("boolean", "UNLOCK_ALL", "false")
+        manifestPlaceholders["appLabel"] = "Sift"
     }
 
     signingConfigs {
@@ -29,6 +31,16 @@ android {
     }
 
     buildTypes {
+        // Tester build: every Premium feature unlocked, installs alongside the normal app.
+        create("tester") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".tester"
+            versionNameSuffix = "-tester"
+            buildConfigField("boolean", "UNLOCK_ALL", "true")
+            manifestPlaceholders["appLabel"] = "Sift Tester"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("debug")
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
