@@ -16,10 +16,14 @@ data class DeviceResult(
     val settingsAction: String,
     val howTo: List<String> = emptyList(),
     val minutes: Int = 0,
+    val buttonLabel: String = "Fix it",
 )
 
 /** Checks that run entirely on the phone. No network, no cost. Written in plain language. */
 object DeviceCheck {
+    /** Not in the public SDK, but most phones support it. openSettings() falls back to Settings. */
+    const val SYSTEM_UPDATE = "android.settings.SYSTEM_UPDATE_SETTINGS"
+
     fun run(ctx: Context): List<DeviceResult> {
         val cr = ctx.contentResolver
         val results = mutableListOf<DeviceResult>()
@@ -54,14 +58,15 @@ object DeviceCheck {
                 patchOk -> "You have recent safety fixes."
                 else -> "Your phone hasn't had a safety update in about ${patchAge / 30} months. Updates fix holes scammers use."
             },
-            Settings.ACTION_SETTINGS,
+            SYSTEM_UPDATE,
             listOf(
-                "Tap \"Fix it\" to open Settings.",
-                "Scroll down and tap \"System\" (or \"Software update\").",
-                "Tap \"Software update\" or \"System update\", then \"Check for update\".",
-                "If one is ready, plug in your phone and tap Install. It may restart.",
+                "Tap \"Update now\". It opens your phone's update screen.",
+                "If you see the main Settings page instead, tap \"System\" or \"Software update\".",
+                "Tap \"Check for update\" (or \"Download and install\").",
+                "If an update is ready, plug in your phone and tap Install. It may restart, which is normal.",
             ),
             15,
+            "Update now",
         )
 
         val osOk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S

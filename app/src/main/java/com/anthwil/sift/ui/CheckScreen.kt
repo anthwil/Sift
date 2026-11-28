@@ -66,6 +66,11 @@ import com.anthwil.sift.logic.FixTask
 import com.anthwil.sift.net.PwnedPasswords
 import com.anthwil.sift.net.XonApi
 import com.anthwil.sift.net.normalizeDomain
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.anthwil.sift.logic.AppUpdates
+import com.anthwil.sift.logic.AppStatus
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.foundation.background
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 
@@ -335,7 +340,16 @@ private fun compact(n: Long): String = when {
 private fun PhoneCheck() {
     val ctx = LocalContext.current
     val c = MaterialTheme.colorScheme
+    val store = SiftApp.instance.store
+    val state by store.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     var results by remember { mutableStateOf(DeviceCheck.run(ctx)) }
+    var apps by remember { mutableStateOf(AppUpdates.check(ctx)) }
+    // Re-check when the user comes back from Settings or the Play Store.
+    LifecycleResumeEffect(Unit) {
+        results = DeviceCheck.run(ctx); apps = AppUpdates.check(ctx)
+        onPauseOrDispose { }
+    }
     val passed = results.count { it.ok }
 
     CheckPage {
@@ -349,6 +363,28 @@ private fun PhoneCheck() {
             "Everything else looks good. Each fix only takes a few minutes.")
 
         results.sortedBy { it.ok }.forEach { r -> PhoneItem(r) }
+
+        // ---- Automatic app updates ----
+        Text("Your apps", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp))
+        Text("Old versions of apps can have safety holes that updates have already fixed.",
+            style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
+        AutoUpdateCard(
+            on = state.autoUpdatesOn,
+            onSet = { v -> scope.launch { store.update { it.copy(autoUpdatesOn = v) } } },
+        )
+
+        // ---- Popular apps ----
+        if (apps.isEmpty()) {
+            Text("We didn't find Facebook, Instagram, TikTok or Gmail on this phone.",
+                style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+        } else {
+            val stale = apps.count { it.stale }
+            Text(
+                if (stale == 0) "Your popular apps are up to date 🎉" else "$stale ${if (stale == 1) "app needs" else "apps need"} an update",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            apps.sortedByDescending { it.stale }.forEach { a -> AppRow(a) }
+        }
     }
 }
 
@@ -379,8 +415,84 @@ private fun PhoneItem(r: com.anthwil.sift.logic.DeviceResult) {
                     }
                 }
                 Button(onClick = { openSettings(ctx, r.settingsAction) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                    Text("Fix it", style = MaterialTheme.typography.titleSmall)
+                    Text(r.buttonLabel, style = MaterialTheme.typography.titleSmall)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AutoUpdateCard(on: Boolean, onSet: (Boolean) -> Unit) {
+    val ctx = LocalContext.current
+    val c = MaterialTheme.colorScheme
+    var showHow by remember { mutableStateOf(false) }
+    Surface(color = if (on) c.surfaceContainerHighest else c.surfaceContainer, shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(
+                    if (on) Icons.Rounded.CheckCircle else Icons.Rounded.Autorenew,
+                    if (on) c.primaryContainer else c.secondaryContainer,
+                    if (on) c.primary else c.secondary, 40,
+                )
+                Text(
+                    if (on) "Automatic updates are on" else "Turn on automatic updates",
+                    Modifier.padding(start = 12.dp).weight(1f), style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            if (on) {
+                Text("Your apps will update themselves. Nice!", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
+                TextButton(onClick = { onSet(false) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Undo") }
+            } else {
+                Text("Let the Play Store keep your apps up to date, so you never have to think about it.",
+                    style = MaterialTheme.typography.bodyLarge)
+                Text("⏱  About 2 minutes", style = MaterialTheme.typography.labelLarge)
+                TextButton(onClick = { showHow = !showHow }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                    Text(if (showHow) "Hide steps" else "Show me how", style = MaterialTheme.typography.titleSmall)
+                }
+                if (showHow) listOf(
+                    "Tap \"Open Play Store\".",
+                    "Tap your profile picture in the top-right corner.",
+                    "Tap \"Settings\", then \"Network preferences\".",
+                    "Tap \"Auto-update apps\" and choose \"Over any network\" or \"Over Wi-Fi only\".",
+                    "Come back here and tap \"I did this\".",
+                ).forEachIndexed { i, line ->
+                    Row { Text("${i + 1}.", Modifier.size(24.dp), style = MaterialTheme.typography.titleSmall); Text(line, style = MaterialTheme.typography.bodyLarge) }
+                }
+                Button(onClick = { AppUpdates.openPlayStore(ctx) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                    Text("Open Play Store", style = MaterialTheme.typography.titleSmall)
+                }
+                androidx.compose.material3.OutlinedButton(onClick = { onSet(true) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                    Icon(Icons.Rounded.CheckCircle, null, Modifier.size(18.dp)); Text("  I did this", style = MaterialTheme.typography.titleSmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppRow(a: AppStatus) {
+    val ctx = LocalContext.current
+    val c = MaterialTheme.colorScheme
+    Surface(color = if (a.stale) c.surfaceContainer else c.surfaceContainerHighest, shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(40.dp).background(if (a.stale) c.tertiaryContainer else c.primaryContainer, RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center,
+                ) { Text(a.emoji) }
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text(a.name, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        AppUpdates.ageText(a.daysSinceUpdate) + if (a.stale) "" else " ✓",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (a.stale) c.tertiary else c.onSurfaceVariant,
+                    )
+                }
+                if (!a.stale) TextButton(onClick = { AppUpdates.openInPlayStore(ctx, a.packageName) }) { Text("Check") }
+            }
+            if (a.stale) Button(onClick = { AppUpdates.openInPlayStore(ctx, a.packageName) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                Text("Update ${a.name}", style = MaterialTheme.typography.titleSmall)
             }
         }
     }

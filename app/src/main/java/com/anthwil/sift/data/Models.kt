@@ -52,4 +52,6 @@ data class AppState(
     val onboarded: Boolean = false,
     /** 1.0 normal, 1.15 large, 1.3 extra large. Multiplies the phone's own text size. */
     val textScale: Float = 1f,
+    /** User said they turned on Play Store automatic updates. */
+    val autoUpdatesOn: Boolean = false,
 )
