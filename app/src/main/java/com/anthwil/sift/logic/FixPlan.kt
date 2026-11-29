@@ -31,23 +31,15 @@ data class FixTask(
 object FixPlan {
     const val THIS_WEEK_COUNT = 5
 
-    private fun freeze(id: String, bureau: String, url: String) = FixTask(
-        "freeze-$id", "Lock your credit at $bureau",
-        "This stops anyone from opening a loan or credit card in your name. It's free. You'll just need to unlock it before you apply for credit yourself.",
-        4, 5, url, "Open $bureau", 5,
+    private val idRecovery = FixTask(
+        "ftc-recovery", "Get the government's identity theft checklist",
+        "Your ID numbers were leaked. The FTC's free website, IdentityTheft.gov, gives you an official step-by-step checklist for exactly this.",
+        4, 0, "https://www.identitytheft.gov/", "Open IdentityTheft.gov", 10,
         listOf(
-            "Tap the button to open $bureau's website.",
-            "Create a free account (you'll need your Social Security number to prove it's you).",
-            "Choose \"Freeze\" or \"Lock\" your credit.",
-            "Write down any PIN they give you and keep it somewhere safe.",
+            "Tap the button to open IdentityTheft.gov (a U.S. government website).",
+            "Choose the option for information that was exposed in a data breach.",
+            "Follow the checklist it gives you. You can save it and come back any time.",
         ),
-        habit = true,
-    )
-
-    private val freezes = listOf(
-        freeze("equifax", "Equifax", "https://www.equifax.com/personal/credit-report-services/credit-freeze/"),
-        freeze("experian", "Experian", "https://www.experian.com/freeze/center.html"),
-        freeze("transunion", "TransUnion", "https://www.transunion.com/credit-freeze"),
     )
 
     private val carrierPin = FixTask(
@@ -205,12 +197,9 @@ object FixPlan {
             if (has("phone")) add(carrierPin)
             if (has("physical address", "home address", "geographic")) add(brokers)
             if (has("social security", "ssn", "government", "passport", "driver")) {
-                // ID numbers can open credit in your name: freezing comes first.
-                freezes.forEach { add(it.copy(priority = 0, habit = false)) }
+                // ID numbers are the most serious leak: point to the official recovery checklist first.
+                add(idRecovery)
                 add(ipPin)
-            } else if (has("birth")) {
-                // A birthday alone is a smaller risk: recommended, after the quick wins.
-                freezes.forEach { add(it.copy(priority = 3, habit = false)) }
             }
             if (has("credit card", "bank", "payment", "card")) add(FixTask(
                 "card:${b.name}", "Look over your bank statements",
@@ -267,7 +256,6 @@ object FixPlan {
         state.emails.forEach { e -> tasksFor(e).forEach { add(it) } }
         add(twoFactorFor(state.emails.firstOrNull()?.address))
         baseline.forEach { add(it) }
-        freezes.forEach { add(it) }
         return out.values.sortedBy { it.priority }
     }
 }

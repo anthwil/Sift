@@ -86,7 +86,7 @@ private fun PlanPreview() {
         listOf(
             Triple("Change your ShopMart password", "Your password was leaked. Change it everywhere you reused it.", true),
             Triple("Set a port-out PIN with your carrier", "Blocks SIM-swap scams that steal your 2FA codes.", false),
-            Triple("Freeze your credit at Equifax", "Free, no score impact, lift it any time.", false),
+            Triple("Let your apps update themselves", "Updates fix safety holes automatically.", false),
         ).forEach { (title, detail, done) ->
             Row(verticalAlignment = Alignment.Top) {
                 Checkbox(checked = done, onCheckedChange = null, modifier = Modifier.padding(top = 4.dp, end = 8.dp))
